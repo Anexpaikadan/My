@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/i18n.php';
 
-const ASSET_VERSION = '37';
+const ASSET_VERSION = '38';
 
 /** Shared page head. $og is optional Open Graph tags for WhatsApp previews. */
 const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';

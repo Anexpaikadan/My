@@ -256,16 +256,20 @@
       dice: ['dice-shake-1', 'dice-shake-2'], land: ['die-land-1', 'die-land-2', 'die-land-3'],
       step: ['pawn-step-1', 'pawn-step-2', 'pawn-step-3'], capture: ['capture-1', 'capture-2'], home: ['pawn-home'],
       play: ['card-play-1', 'card-play-2', 'card-play-3'], draw: ['card-draw-1', 'card-draw-2', 'card-draw-3'],
-      pick: ['card-pick-1', 'card-pick-2'], deal: ['deal'], fan: ['fan'], chit: ['chit-1', 'chit-2'],
+      pick: ['card-pick-1', 'card-pick-2'], deal: ['deal'], fan: ['fan'], chit: ['chit-1', 'chit-2', 'chit-3'],
+      // board animations: each sound lands with its movement
+      flick: ['flick-1', 'flick-2', 'flick-3'], flip: ['flip-1', 'flip-2'], sweep: ['sweep-1', 'sweep-2'],
+      whoosh: ['whoosh-1', 'whoosh-2'], stamp: ['stamp-1', 'stamp-2'], cuffs: ['cuffs'], board: ['board-1', 'board-2'],
+      nudge: ['nudge-1', 'nudge-2'],
       turn: ['turn'], tick: ['tick'], tap: ['tap-1', 'tap-2'], 'sheet-open': ['open'], 'sheet-close': ['close'],
       minimize: ['minimize'], maximize: ['maximize'], denied: ['denied'], 'msg-in': ['msg-in'], 'msg-out': ['msg-out'],
       toggle: ['toggle'], good: ['good'], bad: ['bad'],
       win: ['win'], lose: ['lose'], start: ['start'], caught: ['caught'], open: ['opening'],   // recorded tunes (music, true pitch)
     };
     const ALIAS = { card: 'play', flip: 'deal', chat: 'msg-in' };       // older names used around the code
-    const GAP = { tick: 300, step: 60, tap: 50, 'msg-in': 250 };       // per-sound rate limit (ms)
+    const GAP = { tick: 300, step: 60, tap: 50, 'msg-in': 250, flick: 30, sweep: 300, whoosh: 120 };       // per-sound rate limit (ms)
     const MUSIC = new Set(['win', 'lose', 'start', 'caught', 'open']);
-    const VOL = { tap: 0.55, step: 0.8, pick: 0.7, tick: 0.8 };
+    const VOL = { tap: 0.55, step: 0.8, pick: 0.7, tick: 0.8, flick: 0.6, flip: 0.7, nudge: 0.6 };
     const MAX_VOICES = 8;
     const buffers = {};
     let loading = null;
@@ -342,6 +346,7 @@
         return p || Promise.resolve();
       },
       play(name, opts) {
+        if (window.KG_SFX_LOG) window.KG_SFX_LOG.push([name, Math.round(performance.now())]);   // tests read what played, and when
         if (!on) return;
         if (THEMES[name]) { playTheme(name); return; }
         if (!ctx || ctx.state !== 'running') return;
@@ -1108,7 +1113,7 @@
         callout(T(UNIT_KEY[v.room.game] || 'room.round_of', { n: v.room.current_round, total: v.room.rounds_total }), 'game-' + v.room.game, 'round');
       }
       if (v.room.game === 'kallan_police') {
-        if (newRound) Sound.play('chit');
+        if (newRound && calm.matches) Sound.play('chit');         // with motion, each chit sounds as it lands (dealChits)
         if (r.phase === 'guess' && r.police_seat === me && (newRound || pr.phase !== 'guess')) {
           setTimeout(() => Sound.play('turn'), 300);
           buzz(120);
@@ -1129,7 +1134,7 @@
         if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn'); }
         else if (kz && lastChanged && r.last && r.last.type === 'cut') Sound.play('bad');
         else if (kz && (lastChanged || (pr && !newRound && pr.trick.length !== r.trick.length))) Sound.play('play');
-        else if (newRound) Sound.play('deal');                  // dice-game moves sound through Feel (step, capture, home)
+        else if (newRound && calm.matches) Sound.play('deal');   // with motion, the deal or board build-in has its own sounds
       } else {
         if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
           Sound.play(r.result && r.result.winner_seat === me ? 'win' : 'lose');
@@ -1140,7 +1145,7 @@
         const wasMyTurn = pr && pr.phase === 'turns' && pr.turn_seat === me && !newRound;
         if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn'); }
         else if (pr && !newRound && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) Sound.play('play');
-        else if (newRound) Sound.play('deal');
+        else if (newRound && calm.matches) Sound.play('deal');   // with motion, the deal sounds card by card (dealFrom)
       }
     }
 
@@ -1494,11 +1499,13 @@
             { duration: 420, delay, easing: EASE, fill: 'backwards' }).finished.then(() => { n.style.zIndex = ''; }, () => {});
         });
         // pieces that left the table fly to where they went (a game says where in exitTo)
+        let swept = 0;
         before.forEach((e, key) => {
           if (present.has(key)) return;
           const to = this.exitTo(key, v, prev);
-          if (to) this.exit(e, to);
+          if (to) { this.exit(e, to); swept++; }
         });
+        if (swept > 1) Sound.play('sweep');                       // a trick leaving the table (one card is a pick-up)
         this.boardFx(prev, v);
         // your turn: the banner pops
         const mine = r => r && r.phase === 'turns' && r.turn_seat === v.me.seat;
@@ -1540,7 +1547,7 @@
              { transform: 'none', opacity: 1 }];
         if (turn) {
           n.classList.add('is-back');
-          setTimeout(() => n.classList.remove('is-back'), delay + dur * .45);
+          setTimeout(() => { n.classList.remove('is-back'); if (!opts.quiet) Sound.play('flip'); }, delay + dur * .45);
         }
         n.style.zIndex = 6;
         n.animate(frames, { duration: dur, delay, easing: EASE, fill: 'backwards' })
@@ -2223,14 +2230,22 @@
     }
     /** Cards fly out from a source one after another, face down, and turn over as they land. */
     function dealFrom(nodes, from, opts = {}) {
-      [...nodes].forEach((n, i) => Motion.enter(n, { from, turn: opts.turn ?? true, spin: opts.spin, delay: 120 + Math.min(i, 14) * 45, duration: 420 }));
-      if (nodes.length) setTimeout(() => Sound.play('fan'), 140);
+      [...nodes].forEach((n, i) => {
+        const delay = 120 + Math.min(i, 14) * 45;
+        Motion.enter(n, { from, turn: opts.turn ?? true, spin: opts.spin, delay, duration: 420, quiet: true });
+        setTimeout(() => Sound.play('flick'), delay);              // one flick per card as it leaves the deck
+      });
+      if (nodes.length) setTimeout(() => Sound.play('fan'), 120 + Math.min(nodes.length - 1, 14) * 45 + 420);  // the hand fans open
     }
     /** Kallan-Police: the folded chits fly out from the middle of the table, spinning, one per player. */
     function dealChits() {
       const chits = stage.querySelectorAll('.table-grid .chit');
-      chits.forEach((n, i) => Motion.enter(n, { from: '.table-grid', turn: false, spin: i % 2 ? 200 : -200, delay: 150 + i * 110, duration: 480 }));
-      if (chits.length) setTimeout(() => Sound.play('chit'), 160);
+      chits.forEach((n, i) => {
+        const delay = 150 + i * 110;
+        Motion.enter(n, { from: '.table-grid', turn: false, spin: i % 2 ? 200 : -200, delay, duration: 480 });
+        setTimeout(() => Sound.play('whoosh', { vol: 0.7 }), delay);
+        setTimeout(() => Sound.play('chit'), delay + 400);        // the paper lands
+      });
     }
     /** The Police has guessed: the stamp slams down; caught = the chit shakes; missed = the real Kallan hops away. */
     function kpReveal(v) {
@@ -2238,15 +2253,17 @@
       if (!g) return;
       const li = stage.querySelector(`.table-grid .player[data-seat="${g.seat}"]`);
       const st = li && li.querySelector('.kp-stamp');
-      if (st) st.classList.add('is-fresh');
+      if (st) { st.classList.add('is-fresh'); setTimeout(() => Sound.play('stamp'), 470); }   // the stamp hits at 60% of its slam
       setTimeout(() => {
         if (g.correct) {
           li?.querySelector('.chit')?.animate([{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-3deg)' }, { transform: 'translateX(5px) rotate(2deg)' },
             { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
-          Sound.play('capture');
+          Sound.play('cuffs');
         } else {
           stage.querySelector('.table-grid .chit-kallan')?.animate([{ transform: 'none' }, { transform: 'translateY(-10px) rotate(-6deg)', offset: .25 },
             { transform: 'none', offset: .5 }, { transform: 'translateY(-6px) rotate(5deg)', offset: .75 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' });
+          Sound.play('whoosh');
+          setTimeout(() => Sound.play('whoosh', { vol: 0.6 }), 320);    // two hops, two swishes
         }
       }, 620);
     }
@@ -2280,12 +2297,31 @@
           { duration: 300, delay: 80 + d * (size > 5 ? 22 : 60), easing: EASE, fill: 'backwards' });
       });
       const last = 80 + mid * 2 * (size > 5 ? 22 : 60);
-      stage.querySelectorAll('[data-flip^="p"]').forEach((n, i) => n.animate(
-        [{ opacity: 0, transform: 'translateY(-26px) scale(1.4)' }, { opacity: 1, transform: 'translateY(2px) scale(.95)', offset: .75 }, { transform: 'none' }],
-        { duration: 380, delay: last + i * 40, easing: 'ease-out', fill: 'backwards' }));
+      setTimeout(() => Sound.play('board'), 80);
+      setTimeout(() => Sound.play('board', { vol: 0.7, rate: 0.9 }), 80 + mid * (size > 5 ? 22 : 60));
+      stage.querySelectorAll('[data-flip^="p"]').forEach((n, i) => {
+        n.animate(
+          [{ opacity: 0, transform: 'translateY(-26px) scale(1.4)' }, { opacity: 1, transform: 'translateY(2px) scale(.95)', offset: .75 }, { transform: 'none' }],
+          { duration: 380, delay: last + i * 40, easing: 'ease-out', fill: 'backwards' });
+        setTimeout(() => Sound.play('step'), last + i * 40 + 285);      // each pawn clicks down as it lands
+      });
     }
 
+    /** Your throw: the die rattles once, with its first wiggle (CSS die-nudge, 76% of 2.4 s). */
+    let nudgedFor = null;
+    function nudgeSound(v) {
+      const r = v.round;
+      const g = v.room.game;
+      if ((g !== 'ludo' && g !== 'thaayam') || !r || r.phase !== 'turns' || r.turn_seat !== v.me.seat || r.stage !== 'roll') return;
+      const key = JSON.stringify([r.id, r.last, r.bonus]);
+      if (key === nudgedFor) return;
+      nudgedFor = key;
+      setTimeout(() => { if (stage.querySelector('.th-dice.is-mine')) Sound.play('nudge'); }, 1820);
+    }
+
+    Motion.boardFx = function (prev, v) { nudgeSound(v); };
     Motion.boardIn = function (v, prev) {
+      nudgeSound(v);
       const pr = prev && prev.round;
       if (v.room.game === 'kallan_police' && pr && v.round && pr.no === v.round.no && pr.phase === 'guess' && v.round.phase === 'scored') kpReveal(v);
     };

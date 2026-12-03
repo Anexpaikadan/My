@@ -329,3 +329,11 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - boardfx 16/16, gamefeel 18/18, game_window 22/22, motion 8/8, ludo 21/21, voice 21/21;
   - api 58, ludo_api 27, rummy_api 40, new_games_api 32, voice_api 31;
   - rules 42 + 64 + 51.
+
+## v38: sounds for the board animations
+
+- 17 new CC0 Kenney recordings (Casino Audio and RPG Audio; hashes checked against the mirror manifest), 50,473 bytes shipped: `flick` ×3, `flip` ×2, `sweep` ×2, `whoosh` ×2, `stamp` ×2, `cuffs`, `board` ×2, `nudge` ×2, `chit-3`.
+- Each is timed to its movement: a flick per dealt card, the turn-over snap, trick sweep, chit swish and land, stamp then cuffs or swishes, board clatter and pawn clicks, one die rattle per throw.
+- With motion, the old one-shot `deal` / `chit` cues are replaced by these; with reduced motion they stay.
+- `flick` is cut to 0.2 s so a 13-card deal stays under the 8-voice limit (about 5 at once plus the start tune).
+- Test hook: `window.KG_SFX_LOG`. boardfx is now 25 checks (9 of them sound checks); every other suite unchanged and passing.

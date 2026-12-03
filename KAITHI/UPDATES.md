@@ -3,7 +3,24 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
-## Board animations (versions 34 to 37)
+## Board animations (versions 34 to 38)
+
+### Step 5: sounds for the board animations (v38)
+Every board animation now has its own recorded sound, timed to land with the movement:
+- **Dealing (Rummy, Kazhutha):** a card flick for each card as it leaves the deck, then the hand fans open.
+- **Drawing:** a card drawn from the deck snaps as it turns over.
+- **Kazhutha:** a finished trick sweeps off the table.
+- **Kallan-Police:**
+  - each chit swishes as it spins out, and lands with a paper flick;
+  - the arrest stamp lands with a thud, then handcuffs click if the Kallan is caught, or the thief swishes away twice
+    as they hop off.
+- **Ludo and Thaayam:**
+  - the board pieces clatter in as the squares ripple out, and each pawn clicks down as it drops into place;
+  - when it's your throw, the die gives one soft rattle with its first wiggle. It doesn't keep rattling.
+- **Reduced motion:** with no animation there is nothing to time the sounds to, so the game plays the single deal or
+  chit sound it played before.
+- **Source:** 17 new recordings from the same free Kenney packs as the other sounds (public domain, free for
+  commercial use, no credit needed). Together they add about 50 KB.
 
 ### Step 4: Thaayam and Ludo boards (v37)
 - **The board builds itself in:** at the start of a game the squares ripple out from the centre, then the pawns drop

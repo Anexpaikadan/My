@@ -168,6 +168,8 @@ function render(v) {
    - `dealIn(v)` runs on a new round (deal, chits, board ripple); `boardIn(v, prev)` on a phase change (the Kallan-Police stamp); `exitTo(key, v, prev)` names where a removed card flies (`.kz-gone` = off the table); `ludoHop` / `thaayamHop` return `{key, cells}` for a square-by-square hop.
    - Thaayam's view sends `sides[].path` (25 squares, side coordinates) for the hop; board cells carry `data-k="row,col"` in shown coordinates.
    - Opponent chips carry `data-seat` so motion can start or end at a player.
+   - **Every movement has a sound timed to it** (`setTimeout` to the moment it lands: a flick per dealt card, `flip` when a card turns, `stamp` at 60% of the slam). `Motion.enter(n, {quiet: true})` silences the turn-over snap when a batch (a deal) has its own sound. With reduced motion, the cue plays one plain sound instead (`deal`, `chit`).
+   - Tests read `window.KG_SFX_LOG` (set it to `[]` in an init script): `Sound.play` logs `[name, ms]` for every call.
 10. Tests must not depend on animation timing. Wait for the end state (for example `locator.waitFor()`), not for a fixed delay.
 
 ---

@@ -1,6 +1,6 @@
 # KAITHI sound effects
 
-All 42 files in `assets/sfx/` are cut from four **Kenney** packs, which are **CC0 1.0** (public domain).
+All 59 files in `assets/sfx/` are cut from four **Kenney** packs, which are **CC0 1.0** (public domain).
 They are free for commercial use and need no credit. We credit Kenney here anyway.
 We took the files from the CC0 mirror on GitHub (`opengameart-kenney-sound-effect`) and checked their hashes,
 because kenney.nl and the other sound sites are blocked from the build machine.
@@ -58,6 +58,31 @@ We used the `game-asset-pipeline` skill (`process_sfx.py`) on each file:
 | `toggle.mp3` | Kenney Interface Sounds | `toggle_002.ogg` | 0.2 s | -8 dB | 8,056 | 1,715 |
 | `turn.mp3` | Kenney Interface Sounds | `bong_001.ogg` | 0.4 s | -3 dB | 4,848 | 1,506 |
 
+### Board-animation sounds (v38)
+
+Added for the board animations, from the same CC0 Kenney packs (hashes checked against the mirror's manifest), with
+the same processing. **Total:** 165,886 bytes raw → **50,473 bytes** shipped.
+
+| File | Pack | Original file | Max length | Peak | Raw bytes | Shipped bytes |
+|---|---|---|---|---|---|---|
+| `board-1.mp3` | Kenney Casino Audio | `chips-stack-3.ogg` | 0.4 s | -6 dB | 7,203 | 3,387 |
+| `board-2.mp3` | Kenney Casino Audio | `chips-stack-1.ogg` | 0.4 s | -6 dB | 6,469 | 2,133 |
+| `chit-3.mp3` | Kenney RPG Audio | `bookFlip3.ogg` | 0.55 s | -4 dB | 9,077 | 2,133 |
+| `cuffs.mp3` | Kenney RPG Audio | `metalLatch.ogg` | 0.3 s | -4 dB | 10,208 | 2,551 |
+| `flick-1.mp3` | Kenney Casino Audio | `card-shove-1.ogg` | 0.18 s | -6 dB | 10,690 | 1,924 |
+| `flick-2.mp3` | Kenney Casino Audio | `card-shove-2.ogg` | 0.18 s | -6 dB | 10,445 | 1,924 |
+| `flick-3.mp3` | Kenney Casino Audio | `card-shove-3.ogg` | 0.18 s | -6 dB | 9,948 | 1,924 |
+| `flip-1.mp3` | Kenney Casino Audio | `card-slide-4.ogg` | 0.22 s | -8 dB | 7,912 | 2,342 |
+| `flip-2.mp3` | Kenney Casino Audio | `card-slide-5.ogg` | 0.22 s | -8 dB | 9,180 | 2,342 |
+| `nudge-1.mp3` | Kenney Casino Audio | `dice-grab-1.ogg` | 0.45 s | -10 dB | 10,278 | 4,223 |
+| `nudge-2.mp3` | Kenney Casino Audio | `dice-grab-2.ogg` | 0.45 s | -10 dB | 11,437 | 4,223 |
+| `stamp-1.mp3` | Kenney RPG Audio | `bookPlace1.ogg` | 0.3 s | -2 dB | 9,901 | 2,760 |
+| `stamp-2.mp3` | Kenney RPG Audio | `bookPlace3.ogg` | 0.3 s | -2 dB | 9,570 | 2,551 |
+| `sweep-1.mp3` | Kenney Casino Audio | `card-slide-8.ogg` | 0.5 s | -4 dB | 9,863 | 4,641 |
+| `sweep-2.mp3` | Kenney Casino Audio | `card-shove-4.ogg` | 0.5 s | -4 dB | 10,875 | 4,641 |
+| `whoosh-1.mp3` | Kenney RPG Audio | `cloth2.ogg` | 0.35 s | -8 dB | 11,787 | 3,387 |
+| `whoosh-2.mp3` | Kenney RPG Audio | `cloth4.ogg` | 0.35 s | -8 dB | 11,043 | 3,387 |
+
 ### Music
 
 Processed with `process_sfx.py` at 96 kbps (music, not effects).
@@ -76,7 +101,8 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 - **Several takes:** each event has one to three takes, and the same take never plays twice in a row.
   Each play also varies the pitch by ±4%.
 - **Limits:**
-  - each sound has a rate limit (for example, `tick` 300 ms and `step` 60 ms);
+  - each sound has a rate limit (for example, `tick` 300 ms, `step` 60 ms, `sweep` 300 ms);
+  - the deal's `flick` is cut to 0.2 s so a whole hand dealt 45 ms apart stays under the voice limit;
   - at most 8 sounds play at once.
 - **Hidden tab:** audio pauses when the tab is hidden.
 - **Fallback:** until a file has decoded, a short synth tone plays in its place.
@@ -103,7 +129,14 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 | Rummy draw | `draw` |
 | Rummy discard, Kazhutha card | `play` |
 | Rummy card picked | `pick` |
-| New round | `deal`; in Kallan-Police, `chit` |
+| New round, reduced motion | `deal`; in Kallan-Police, `chit` (with motion, the animation sounds below replace these) |
+| Cards dealt (Rummy, Kazhutha) | `flick` as each card leaves the deck, then `fan` as the hand opens |
+| A card turns over (a Rummy deck draw) | `flip` at the moment it turns |
+| A Kazhutha trick leaves the table | `sweep` |
+| Kallan-Police chits dealt | `whoosh` as each chit spins out, `chit` as it lands |
+| The arrest stamp | `stamp` as it hits; then `cuffs` if caught, or two `whoosh` as the thief hops away |
+| A Ludo or Thaayam game starts | `board` twice as the squares ripple out, `step` as each pawn drops in |
+| Your throw (Ludo, Thaayam) | `nudge` once, with the die's first wiggle |
 | Refused action | `denied`, and the button shakes |
 | Minimise or open the game | `minimize` / `maximize` |
 | Game sheet opens or closes | `sheet-open` / `sheet-close` (files `open.mp3` / `close.mp3`) |
