@@ -121,13 +121,14 @@ el('button', { class: 'btn btn-primary', type: 'button', 'aria-label': T('ld.rol
 | card container | `.card` | surface, radius, shadow |
 | choice chips | `.choice` > `.choice-body` | game and option pickers on index.php |
 | playing card | `cardEl(c, wild, {small, selected, fresh, onclick, selectable})` | carries `data-flip="c<card>"` so it flies between hand and pile |
-| die | `dieEl(n)` and `setPips(d, n)` → `.die.die-pips` | `rollIfNew(v)` tumbles it once per new throw |
+| die | `dieEl(n)` and `setPips(d, n)` → `.die.die-pips`, sized by `--die` | `rollIfNew(v)` tumbles it once per new throw |
 | pawn | `.th-dot.th-p<side>` with `data-flip="p<seat>-<i>"` | Ludo adds a shape glyph |
 | board | `.th-*` (Thaayam 5×5), `.ld-board` 15×15 grid, squares carry `data-k="r,c"` | `.ld-can` / `.th-target` show where you can move |
 | opponents strip | `.opp`, `.opp-turn` | the player whose turn it is lifts and glows |
 | turn banner | `.banner-act` | pops when it becomes your turn |
 | chat | `.msg`, `.msg-me`, `.msg-in` (slide in) | |
 | voice bar | `makeVoice({...})` → `#voice.voice`, `.vchip`, `.is-speaking` ripple | private rooms only |
+| game tile + set-up sheet | `.game-tile.gt-<game>` buttons → `#game-sheet` dialog (index.php, `initHome`) | the tile's icon and colour carry into the sheet |
 | game window / bubble | `#stage` + `#min-btn`; `.game-bubble` (`.is-mine`, `.is-urgent`), `.gb-icon`, `.gb-secs`, `.gb-label`; `body.game-min` | the bubble is draggable, stays on the left edge, and counts down |
 | toast | `toast(text)` | `.toast` rises in |
 | sheet (modal) | `sheet({icon, title, text, body, actions})` in shell.js | |
@@ -161,6 +162,11 @@ function render(v) {
 
 ## 6. Styling approach
 
+- **App shell: pages never scroll like web pages.** Pages with a tab bar, and the room, are `100dvh` with `overflow: hidden`. Only `main` (or `#stage` in the room) scrolls, with `overscroll-behavior: contain`, and only when a phone is too short. Lay new screens out to fit 390×844 without scrolling. Check it with `scrollHeight <= clientHeight`.
+- In the room, `#stage` is a **size container**. Boards take the height that is left: `width: min(100%, Npx, calc(100cqh - var(--board-rest)))`. Opponents are a one-line horizontal strip (`.opps`), and the die and Throw button share one row (`.th-dice`) under the board.
+- Choosing a game opens a native `<dialog id="game-sheet">`: a bottom sheet on phones, centred from 560px up. It holds the nickname, that game's options (`[data-for=game]`), its rules and both Play buttons. Use the same pattern for any new "next step" pop-up.
+- **Never give an element inside a sized box a % padding or gap.** Percentages come from the parent's *width*. That squashed the die's dots to 0px. Size from a custom property instead (`--die`).
+
 - **One global stylesheet**, organised in sections with banner comments (`/* ---- Ludo */`). New features add a section at the end, with their own `:root` tokens at the top of it.
 - **Class prefixes** per area: `pc-` (playing card), `th-` (Thaayam), `ld-` (Ludo), `kz-` (Kazhutha), `opp-`, `msg-`, `vchip-` / `voice` (voice), `gb-` / `game-bubble` (minimised game). States use `.is-*` (`is-sel`, `is-mine`, `is-speaking`). Modifiers use `-suffix` (`btn-primary`).
 - **Mobile-first.** Design for 390px first. Breakpoints: `max-width 420/480px` (small phones), `min-width 420/560/600/720/900px` (bigger screens). Board sizes use `clamp()` and `vw`.
@@ -172,7 +178,11 @@ function render(v) {
 
 ## 7. Assets and icons
 
-- **No icon font and no SVG sprite.** Games and actions use **emoji** (`GAME_ICON` in app.js: 🕵️ 🃏 🫏 🎲 🏁). The tab bar uses inline SVG from `tab_icon()` in `lib/layout.php`: 24×24, stroke `currentColor`, width 2, with `aria-hidden`. Add new icons there in the same style, or take them from an open set (Lucide or Tabler, MIT).
+- **Icons are inline SVG from one icon file.** `tools/build_icons.py` reads the Iconify packages `@iconify-json/game-icons` (game-icons.net, **CC BY 3.0**, credit on app.php) and `@iconify-json/tabler` (MIT) and writes `assets/icons.js` (`window.KG_ICONS`) and `lib/icons_data.php`. Both are committed, so the server needs no build. To add an icon, add `"our-name": "g:<game-icon>"` or `"t:<tabler-icon>"` to `ICONS` in the script and run it (the usage is in its docstring).
+- Use `icon('name', 'class', label?)` in **both** PHP (`lib/layout.php`) and JS (`assets/app.js`). It returns `<svg class="ico">` sized `1.2em`, coloured by `currentColor`, with `aria-hidden` unless you pass a label.
+- Names: `game-<game>` (one per game: handcuffs, poker hand, donkey, dice, pawn), `role-raja/manthri/police/kallan`, `pawn`, `star`, `shape-0..3` (each pawn colour also has a shape), `dice`, `trophy`, `lock`/`unlock`, and the controls `mic`, `mic-off`, `volume(-off)`, `headphones`, `hang-up`, `minimize`, `maximize`, `close`, `home`, `world`, `users`, `whatsapp`, `download`, `android`, `bell`, `info`.
+- Each game has its own colour too: `--g-<game>` tokens and a `.gt-<game>` class that sets `--g`. The home tile, the set-up pop-up, the top-bar badge and the round game button all use it.
+- Emoji stay only where they are content: chat reactions, system chat lines, medals in result text. The tab bar keeps its own inline SVG (`tab_icon()`).
 - If an emoji or icon carries meaning, its button gets an `aria-label` without the emoji.
 - App icons and the OG image are **generated** by `php tools/make_icons.php` and `php tools/make_og.php`. Don't hand-edit the PNGs.
 - Sounds are made by Web Audio at runtime. To swap a sound, drop a licensed file into `assets/sounds/` and list it in `sounds.json` (see that folder's README.txt).

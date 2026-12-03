@@ -54,3 +54,9 @@
     only works on secure pages). Calls go phone to phone; free STUN servers connect most of them. If two phones on
     some mobile networks stay on "Connecting…", add a TURN relay in `config.php` → `ice_servers` (see `config.example.php`).
     To switch voice off: `'voice_enabled' => false`. Tests: `python tests/voice_api_test.py`, `node tests/e2e/voice_e2e.js`.
+
+## Icon credits
+
+Game icons come from game-icons.net (CC BY 3.0, by Lorc, Delapouite and other contributors). The other icons are
+Tabler Icons (MIT). Both are taken from the Iconify icon packages by `tools/build_icons.py`. The credit line on the
+Get-the-app page meets the CC BY attribution requirement, so keep it there.

@@ -24,21 +24,24 @@ page_head('KAITHI · ' . t('app.get'), 'app', $og, [], [QR_LIB]);
 
   <section class="card stack">
     <p id="installed-note" class="notice" hidden><?= h(t('app.installed')) ?></p>
-    <button id="install-btn" class="btn btn-primary btn-lg btn-block" type="button">⬇ <?= h(t('app.install')) ?></button>
+    <button id="install-btn" class="btn btn-primary btn-lg btn-block" type="button"><?= icon('download') ?> <?= h(t('app.install')) ?></button>
     <?php if ($info['apk']): ?>
       <a class="btn btn-ghost btn-lg btn-block" href="<?= h($info['apk']['url']) ?>" download>
-        🤖 <?= h(t('app.apk')) ?>
+        <?= icon('android') ?> <?= h(t('app.apk')) ?>
       </a>
       <p class="muted small center"><?= h(t('app.apk_note', ['v' => $info['apk']['version'], 'mb' => number_format(max(0.1, $info['apk']['size'] / 1048576), 1)])) ?></p>
     <?php endif; ?>
-    <button id="notif-btn" class="btn btn-ghost btn-lg btn-block" type="button">🔔 <?= h(t('notif.enable')) ?></button>
+    <button id="notif-btn" class="btn btn-ghost btn-lg btn-block" type="button"><?= icon('bell') ?> <?= h(t('notif.enable')) ?></button>
     <p class="muted small center"><?= h(t('app.ios_hint')) ?></p>
   </section>
 
-  <section class="card stack center">
+  <section class="card qr-row">
     <div id="qr" class="qr" data-url="<?= h($url) ?>"></div>
-    <p class="muted"><?= h(t('app.scan')) ?></p>
-    <a class="btn btn-wa btn-lg btn-block" href="<?= h($share) ?>" target="_blank" rel="noopener">🟢 <?= h(t('app.share')) ?></a>
+    <div class="stack">
+      <p class="muted small"><?= h(t('app.scan')) ?></p>
+      <a class="btn btn-wa btn-block" href="<?= h($share) ?>" target="_blank" rel="noopener"><?= icon('whatsapp') ?> <?= h(t('app.share')) ?></a>
+    </div>
   </section>
+  <p class="app-credits"><?= h(t('app.credits')) ?></p>
 </main>
 <?php page_foot(true, 'app');

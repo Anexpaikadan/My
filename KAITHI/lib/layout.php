@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/i18n.php';
 
-const ASSET_VERSION = '22';
+const ASSET_VERSION = '23';
 
 /** Shared page head. $og is optional Open Graph tags for WhatsApp previews. */
 const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
@@ -40,11 +40,28 @@ function page_head(string $title, string $page, array $og = [], array $data = []
 <?php foreach ($scripts as $src): ?>
 <script src="<?= h($src) ?>" defer></script>
 <?php endforeach; ?>
+<script src="assets/icons.js?v=<?= $v ?>" defer></script>
 <script src="assets/app.js?v=<?= $v ?>" defer></script>
 <script src="assets/shell.js?v=<?= $v ?>" defer></script>
 </head>
 <body<?= $attrs ?>>
 <?php
+}
+
+/**
+ * Inline SVG icon from lib/icons_data.php (built by tools/build_icons.py from Iconify: game-icons.net CC BY 3.0, Tabler MIT).
+ * Decorative by default (aria-hidden); pass $label for an icon that stands alone.
+ */
+function icon(string $name, string $class = '', ?string $label = null): string
+{
+    static $icons = null;
+    $icons ??= require __DIR__ . '/icons_data.php';
+    if (!isset($icons[$name])) {
+        return '';
+    }
+    [$vb, $body] = $icons[$name];
+    $a11y = $label === null ? 'aria-hidden="true"' : 'role="img" aria-label="' . h($label) . '"';
+    return '<svg class="ico' . ($class !== '' ? ' ' . h($class) : '') . '" viewBox="' . $vb . '" ' . $a11y . ' focusable="false">' . $body . '</svg>';
 }
 
 function lang_button(string $extraClass = ''): string

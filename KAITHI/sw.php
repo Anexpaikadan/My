@@ -16,6 +16,7 @@ const CACHE = 'kaithi-' + VERSION;
 const SHELL = [
   'offline.html',
   'assets/style.css?v=<?= ASSET_VERSION ?>',
+  'assets/icons.js?v=<?= ASSET_VERSION ?>',
   'assets/app.js?v=<?= ASSET_VERSION ?>',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',

@@ -262,7 +262,9 @@
   // ---------------------------------------------------------------- tab bar shortcut: "Online" highlights the button
   if (page === 'home' && new URLSearchParams(location.search).get('go') === 'online') {
     const q = $('#quick-btn');
-    if (q) { q.scrollIntoView({ block: 'center' }); q.classList.add('pulse'); q.focus({ preventScroll: true }); }
+    const hint = $('#online-hint');
+    if (hint) hint.hidden = false;           // pick a game first; its sheet then shows Play online, pulsing
+    if (q) q.classList.add('pulse');
   }
 
   // ---------------------------------------------------------------- Get-the-app page

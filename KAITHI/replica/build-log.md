@@ -196,3 +196,30 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - `tests/e2e/motion_e2e.js` 8/8.
   - game_window 22/22. Its checks now wait for the shrink animation.
   - ludo 15/15, voice 21/21.
+
+## App shell, game pop-up, own icons, dice fix (2026-12-03)
+
+- **Dice bug:** after a throw, Ludo and Thaayam showed a plain white die.
+  - Cause: `.die-pips` had `padding: 18%`. CSS takes that from the *parent card's* width, so on a phone it came to 53px per side of a 52px die and the dots were 0px.
+  - Fix: size everything from `--die`.
+  - New check in `ludo_e2e.js`: a dot is at least 5px after a throw.
+- **No page scroll:**
+  - The home, app, join and room pages are fixed `100dvh` screens. The header, tab bar and chat bar stay put, and only the content area scrolls, only when needed.
+  - At 390×844 every page and every game fits with no scrolling: home, the app page, and all 5 games in play.
+  - At 375×667 the content area scrolls a little (most in Rummy, with its 13 cards).
+- **Game pop-up:** the home page is now 5 game tiles. Tapping one opens a set-up sheet (native `<dialog>`) with the nickname, options, rules and the Play with friends / Play online buttons.
+- **Icons:**
+  - `tools/build_icons.py` reads Iconify `game-icons` (CC BY 3.0) and `tabler` (MIT) and writes `assets/icons.js` and `lib/icons_data.php`.
+  - Each game has its own icon and colour: handcuffs, poker hand, donkey, dice, pawn.
+  - Board icons:
+    - Kallan-Police chits: crown, scroll, badge, mask.
+    - Ludo: star squares are SVG stars, and pawns are glossy tokens with a shape per colour.
+    - Yards show a pawn.
+    - Thaayam pawns get the same shapes.
+  - Controls: mic, mute, headphones, hang up, minimise/maximise, trophy, lock, WhatsApp.
+  - The round game button shows the game's icon and is ringed in the game's colour.
+- `ASSET_VERSION` is 23 and the service worker also caches `assets/icons.js`.
+- Tests:
+  - Browser: ludo 19/19, game_window 22/22, voice 21/21, motion 8/8.
+  - Rules: ludo_rules 42/42.
+  - API: ludo_api 27/27, api 58/58.

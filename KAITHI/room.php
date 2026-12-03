@@ -13,13 +13,13 @@ page_head(t('room.code') . ' ' . $code, 'room', [], ['code' => $code]);
 ?>
 <div class="room-shell">
   <header class="topbar">
-    <a class="topbar-home" href="index.php" aria-label="<?= h(t('room.home')) ?>"><span aria-hidden="true">🎲</span></a>
+    <a class="topbar-home" href="index.php" aria-label="<?= h(t('room.home')) ?>"><?= icon('home') ?></a>
     <div class="topbar-title">
       <strong id="game-name"><?= h(t('room.loading')) ?></strong>
       <span id="round-line" class="muted"></span>
     </div>
     <span class="code-pill" title="<?= h(t('room.code')) ?>"><?= h($code) ?></span>
-    <button id="min-btn" class="btn btn-ghost btn-sm icon-btn" type="button" aria-label="<?= h(t('gw.minimize')) ?>" title="<?= h(t('gw.minimize')) ?>">▁</button>
+    <button id="min-btn" class="btn btn-ghost btn-sm icon-btn" type="button" aria-label="<?= h(t('gw.minimize')) ?>" title="<?= h(t('gw.minimize')) ?>"><?= icon('minimize') ?></button>
     <button id="sound-btn" class="btn btn-ghost btn-sm icon-btn" type="button" aria-pressed="true" data-sound-toggle></button>
     <?= lang_button('topbar-lang') ?>
     <button id="leave-btn" class="btn btn-ghost btn-sm" type="button"><?= h(t('room.leave')) ?></button>

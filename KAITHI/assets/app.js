@@ -22,6 +22,18 @@
     return n;
   }
 
+  /** Inline SVG icon from assets/icons.js (tools/build_icons.py). Decorative unless a label is given. */
+  const ICONS = window.KG_ICONS || {};
+  const svgTpl = document.createElement('template');
+  function icon(name, cls = '', label = null) {
+    const d = ICONS[name];
+    if (!d) return document.createTextNode('');
+    svgTpl.innerHTML = `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="${d[0]}" focusable="false">${d[1]}</svg>`;
+    const n = svgTpl.content.firstChild;
+    if (label) { n.setAttribute('role', 'img'); n.setAttribute('aria-label', label); } else n.setAttribute('aria-hidden', 'true');
+    return n;
+  }
+
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -269,11 +281,7 @@
   // Sound on/off buttons (top bar in a game, corner of the home page)
   function paintSoundButtons() {
     document.querySelectorAll('[data-sound-toggle]').forEach(b => {
-      const wave = Sound.on
-        ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'
-        : '<path d="M16 9l6 6M22 9l-6 6"/>';
-      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
-        + 'stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/>' + wave + '</svg>';
+      b.replaceChildren(icon(Sound.on ? 'volume' : 'volume-off'));
       b.setAttribute('aria-pressed', String(Sound.on));
       b.setAttribute('aria-label', T(Sound.on ? 'sound.on' : 'sound.off'));
       b.title = T(Sound.on ? 'sound.on' : 'sound.off');
@@ -356,11 +364,36 @@
       p.hidden = false;
     }
 
+    // Pick a game -> its set-up sheet slides up (options, rules, play buttons).
+    const sheet = $('#game-sheet');
+    const gameInput = $('#game-input');
     const syncGame = () => {
-      const game = new FormData(form).get('game');
+      const game = gameInput.value;
       form.querySelectorAll('[data-for]').forEach(n => { n.hidden = n.dataset.for !== game; });
     };
-    form.querySelectorAll('input[name=game]').forEach(r => r.addEventListener('change', syncGame));
+    let opener = null;
+    function openSheet(tile) {
+      opener = tile;
+      gameInput.value = tile.dataset.game;
+      syncGame();
+      showError(err, '');
+      $('#gs-title').textContent = tile.querySelector('.gt-name').textContent;
+      $('#gs-icon').replaceChildren(tile.querySelector('.gt-icon svg').cloneNode(true));
+      sheet.className = 'game-sheet gt-' + tile.dataset.game;
+      if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
+      if (!calmHome.matches && sheet.animate) {
+        sheet.animate([{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      }
+      (nick.value.trim() ? sheet.querySelector('button[type=submit]') : nick).focus();
+    }
+    function closeSheet() {
+      if (sheet.close) sheet.close(); else sheet.removeAttribute('open');
+    }
+    const calmHome = window.matchMedia('(prefers-reduced-motion: reduce)');
+    form.querySelectorAll('.game-tile').forEach(t => t.addEventListener('click', () => openSheet(t)));
+    sheet.querySelector('[data-close]').addEventListener('click', closeSheet);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });   // tap on the dimmed backdrop
+    sheet.addEventListener('close', () => { opener?.focus({ preventScroll: true }); });
     syncGame();
 
     form.addEventListener('submit', async (e) => {
@@ -731,8 +764,8 @@
         },
         el('span', { class: 'vchip-av', 'aria-hidden': 'true', text: (name || '?').slice(0, 1).toUpperCase() }),
         el('span', { class: 'vchip-name', text: name }),
-        m.muted && el('span', { class: 'vchip-ico', title: T('voice.muted'), text: '🔇' }),
-        forMe && el('span', { class: 'vchip-ico', text: '🙉' }),
+        m.muted && el('span', { class: 'vchip-ico', title: T('voice.muted') }, icon('mic-off')),
+        forMe && el('span', { class: 'vchip-ico' }, icon('ear-off')),
         wait && el('span', { class: 'vchip-ico', title: T('voice.connecting'), text: '…' }));
       };
       const kids = [];
@@ -740,7 +773,7 @@
         kids.push(el('button', {
           class: 'btn btn-sm btn-primary vbtn', type: 'button', 'data-vkey': 'join', disabled: V.busy || null,
           onclick: e => join(e.currentTarget),
-        }, '🎙️ ', T(V.busy ? 'voice.connecting' : 'voice.join')));
+        }, icon('mic'), T(V.busy ? 'voice.connecting' : 'voice.join')));
         kids.push(others.length
           ? el('span', { class: 'vlist' }, el('span', { class: 'vcount', text: T('voice.in_call', { n: others.length }) }), others.map(chip))
           : el('span', { class: 'vhint muted', text: T('voice.hint') }));
@@ -750,13 +783,13 @@
           'data-voice-mute': '', 'data-vkey': 'mute', 'aria-pressed': String(V.muted),
           'aria-label': T(V.muted ? 'voice.unmute' : 'voice.mute'),
           onclick: () => setMute(!V.muted),
-        }, V.muted ? '🔇 ' : '🎙️ ', T(V.muted ? 'voice.unmute' : 'voice.mute')));
+        }, icon(V.muted ? 'mic-off' : 'mic'), T(V.muted ? 'voice.unmute' : 'voice.mute')));
         kids.push(el('span', { class: 'vlist' }, [{ seat: V.seat, muted: V.muted }, ...others].map(chip)));
-        if (V.needTap) kids.push(el('button', { class: 'btn btn-sm btn-gold', type: 'button', 'data-vkey': 'tap', onclick: tapToHear }, '🔊 ', T('voice.tap_to_hear')));
+        if (V.needTap) kids.push(el('button', { class: 'btn btn-sm btn-gold', type: 'button', 'data-vkey': 'tap', onclick: tapToHear }, icon('headphones'), T('voice.tap_to_hear')));
         kids.push(el('button', {
           class: 'btn btn-sm btn-ghost vbtn-leave', type: 'button', 'data-vkey': 'leave', onclick: leave,
           'aria-label': T('voice.leave'), title: T('voice.leave'),
-        }, '📵', el('span', { class: 'vleave-text', text: ' ' + T('voice.leave') })));
+        }, icon('hang-up'), el('span', { class: 'vleave-text', text: ' ' + T('voice.leave') })));
       }
       bar.replaceChildren(...kids);
       for (const [seat, m] of V.levels) if (m.on) bar.querySelector(`[data-vseat="${seat}"]`)?.classList.add('is-speaking');
@@ -777,7 +810,6 @@
   }
 
   // ------------------------------------------------------------ S3–S7 Room
-  const ROLE_ICON = { raja: '👑', manthri: '📜', police: '🚓', kallan: '🦹' };
   const ROLE_PTS = { raja: 1000, manthri: 800, police: 100, kallan: 0 };
 
   function initRoom() {
@@ -967,7 +999,6 @@
 
     // ---- minimise the game: the room becomes the group (chat + voice), the game waits in a round button
     // on the left edge that shows the seconds left and lights up when it is your turn. Tap it to open the game.
-    const GAME_ICON = { kallan_police: '👑', rummy: '🃏', kazhutha: '🫏', thaayam: '🎲', ludo: '🏁' };
     const minKey = 'kg_min_' + S.code;
     const minBtn = $('#min-btn');
     const bubble = el('button', { class: 'game-bubble', type: 'button', hidden: true },
@@ -1005,7 +1036,7 @@
       else apply();
       minBtn.setAttribute('aria-label', T(m ? 'gw.open' : 'gw.minimize'));
       minBtn.title = T(m ? 'gw.open' : 'gw.minimize');
-      minBtn.textContent = m ? '▢' : '▁';
+      minBtn.replaceChildren(icon(m ? 'maximize' : 'minimize'));
       setChat(m || chatWasOpen);
       if (m) chatToggle.setAttribute('aria-label', T('chat.title'));   // not a toggle while it fills the screen
       paintBubble();
@@ -1036,10 +1067,12 @@
         else if (r.phase === 'turns' && r.turn_seat != null) label = nameOf(r.turn_seat);
         else if (r.phase === 'guess' && r.police_seat != null) label = nameOf(r.police_seat);
       } else {                                                              // finished, abandoned
-        secs = v.room.status === 'finished' ? '🏆' : '';
+        secs = v.room.status === 'finished' ? '★' : '';
         label = T(v.room.status === 'finished' ? 'gw.over' : 'gw.closed');
       }
-      bubble.querySelector('.gb-icon').textContent = GAME_ICON[v.room.game] || '🎮';
+      const gIcon = bubble.querySelector('.gb-icon');
+      if (gIcon.dataset.game !== v.room.game) { gIcon.dataset.game = v.room.game; gIcon.replaceChildren(icon('game-' + v.room.game)); }
+      bubble.dataset.game = v.room.game;
       bubble.querySelector('.gb-secs').textContent = secs;
       bubble.querySelector('.gb-label').textContent = label;
       bubble.classList.toggle('is-mine', mine);
@@ -1357,6 +1390,12 @@
       const v = S.view;
       const gameName = T('game.' + v.room.game);
       $('#game-name').textContent = gameName;
+      const home = $('.topbar-home');
+      if (home && home.dataset.game !== v.room.game) {
+        home.dataset.game = v.room.game;
+        home.className = 'topbar-home gt-' + v.room.game;
+        home.replaceChildren(icon('game-' + v.room.game));
+      }
       document.title = gameName + ' · ' + v.room.code;
       $('#round-line').textContent = v.room.current_round > 0 && v.room.status !== 'waiting'
         ? T(UNIT_KEY[v.room.game] || 'room.round_of', { n: v.room.current_round, total: v.room.rounds_total })
@@ -1381,7 +1420,7 @@
     function shareBlock(v, label) {
       const s = v.share;
       return el('div', { class: 'share' },
-        el('a', { class: 'btn btn-wa', href: s.whatsapp_url, target: '_blank', rel: 'noopener' }, '🟢 ', label),
+        el('a', { class: 'btn btn-wa', href: s.whatsapp_url, target: '_blank', rel: 'noopener' }, icon('whatsapp'), label),
         navigator.share && el('button', {
           class: 'btn btn-ghost', type: 'button',
           onclick: () => navigator.share({ text: s.share_text }).catch(() => {}),
@@ -1415,7 +1454,7 @@
           : el('p', { class: 'muted', text: `${T('lobby.finding')} ${T('lobby.need_more', { n: v.room.min_players })}` }))
         : el('p', { class: 'muted', text: v.room.min_players === max ? T('lobby.auto', { max }) : T('lobby.auto_or_host') });
       stage.append(el('section', { class: 'card stack' },
-        el('p', { class: 'eyebrow', text: `${pub ? '🌐 ' + T('lobby.open_table') + ' · ' : ''}${T('game.' + v.room.game)} · ${roundsLabel(v.room)}` }),
+        el('p', { class: 'eyebrow', text: `${pub ? T('lobby.open_table') + ' · ' : ''}${T('game.' + v.room.game)} · ${roundsLabel(v.room)}` }),
         el('h2', { text: T('lobby.joined', { n: joined, max }) }),
         hint,
         seats,
@@ -1435,7 +1474,7 @@
       S.seenReveals.add(revealKey);
       const label = T('role.' + role);
       return el('div', { class: `chit chit-${role}` + (fresh ? ' flip' : ''), 'aria-label': label },
-        el('span', { class: 'chit-icon', 'aria-hidden': 'true', text: ROLE_ICON[role] }),
+        el('span', { class: 'chit-icon', 'aria-hidden': 'true' }, icon('role-' + role)),
         el('span', { class: 'chit-label', text: label }));
     }
 
@@ -1772,7 +1811,7 @@
         const p = v.players.find(x => x.seat === s.seat) || { seat: s.seat, name: '?', score: 0 };
         const donkey = r.donkey === s.seat;
         opps.append(el('li', { class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.safe ? ' opp-safe' : '') + (donkey ? ' opp-donkey' : '') },
-          el('div', { class: 'player-head' }, el('span', { class: 'seat-name', text: (donkey ? '🫏 ' : '') + p.name }), badges(p)),
+          el('div', { class: 'player-head' }, donkey && icon('game-kazhutha', 'kz-donkey'), el('span', { class: 'seat-name', text: p.name }), badges(p)),
           el('span', { class: 'muted', text: s.safe ? T('kz.safe_n', { n: s.safe }) : T('rm.n_cards', { n: s.cards }) }),
           el('span', { class: 'opp-score', text: `${T('kz.donkey_pts')}: ${p.score}` })));
       }
@@ -1808,6 +1847,7 @@
     // The server sends board squares as [row, col]; we turn the board so your side is at the bottom.
     const thTurn = (rc, k) => { let [a, b] = rc; for (let i = 0; i < k; i++) [a, b] = [b, 4 - a]; return [a, b]; };
     const TH_SAFE = ['4,2', '2,4', '0,2', '2,0', '2,2'];
+    const thPawn = (side, props = {}) => el('span', { class: `th-dot th-p${side}`, ...props }, icon('shape-' + side, 'dot-shape'));
 
     function renderThaayam(v) {
       const r = v.round;
@@ -1841,11 +1881,11 @@
         const p = v.players.find(x => x.seat === sd.seat) || { seat: sd.seat, name: '?', score: 0 };
         const waiting = r.pawns.filter(pw => pw.seat === sd.seat && pw.pos === -1).length;
         opps.append(el('li', { class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
-          el('div', { class: 'player-head' }, el('span', { class: `th-dot th-p${sd.side}`, 'aria-hidden': 'true' }),
+          el('div', { class: 'player-head' }, thPawn(sd.side, { 'aria-hidden': 'true' }),
             el('span', { class: 'seat-name', text: p.name }), badges(p)),
           el('span', { class: 'muted', text: `${T('th.home_n', { n: sd.home })} · ${T('th.waiting_n', { n: waiting })}` }),
-          el('span', { class: 'muted', text: sd.captured ? '🔓 ' + T('th.unlocked') : '🔒 ' + T('th.locked') }),
-          el('span', { class: 'opp-score', text: '🏆 ' + p.score })));
+          el('span', { class: 'muted' }, icon(sd.captured ? 'unlock' : 'lock'), ' ', T(sd.captured ? 'th.unlocked' : 'th.locked')),
+          el('span', { class: 'opp-score' }, icon('trophy'), ' ' + p.score)));
       }
       stage.append(opps);
 
@@ -1855,8 +1895,7 @@
         dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
           class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('th_roll', {}, e.currentTarget),
-        }, '🎲 ' + T('th.throw')));
-      stage.append(dice);
+        }, icon('dice'), T('th.throw')));
 
       // board
       const movable = new Map();   // my pawn's current square -> pawn index
@@ -1877,26 +1916,29 @@
           const cls = 'th-cell' + (TH_SAFE.includes(key) ? ' th-safe' : '') + (inner ? ' th-inner' : '')
             + (key === '2,2' ? ' th-centre' : '') + (targets.has(key) ? ' th-target' : '') + (movable.has(key) ? ' th-can' : '');
           const dots = el('span', { class: 'th-dots' }, here.map(pw =>
-            el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }) })));
+            thPawn(sideOf[pw.seat], { 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }) })));
           const label = T('th.cell', { r: row + 1, c: col + 1 });
           board.append(movable.has(key)
             ? el('button', { class: cls, type: 'button', role: 'gridcell', 'aria-label': `${label}: ${T('th.move_here')}`,
               onclick: (e) => act('th_move', { pawn: movable.get(key) }, e.currentTarget) }, dots)
             : el('div', { class: cls, role: 'gridcell', 'aria-label': label }, dots,
               key === '2,2' && el('span', { class: 'th-home-count' }, r.sides.map(sd =>
-                sd.home ? el('span', { class: `th-dot th-p${sd.side}`, text: sd.home }) : null))));
+                sd.home ? el('span', { class: `th-dot th-p${sd.side} th-count`, text: sd.home }) : null))));
         }
       }
+      if (bringOut !== null) {
+        dice.append(el('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('th_move', { pawn: bringOut }, e.currentTarget) },
+          icon('plus'), T('th.bring_out')));
+      }
       stage.append(el('section', { class: 'card th-wrap' }, board,
-        bringOut !== null && el('button', { class: 'btn btn-primary', type: 'button', onclick: (e) => act('th_move', { pawn: bringOut }, e.currentTarget) },
-          '➕ ' + T('th.bring_out')),
-        el('p', { class: 'muted th-legend', text: T('th.legend') })));
+        el('p', { class: 'muted th-legend', text: T('th.legend') })), dice);
     }
 
     // Ludo board -------------------------------------------------------
     // The server sends squares as [row, col] on a 15×15 board where side 0's yard is top-left.
     // We turn the board so your own yard is at the bottom-left.
-    const LD_SHAPES = ['●', '▲', '■', '◆'];   // so colours are never the only clue
+    // Each colour also has a shape, so colour is never the only clue.
+    const pawnEl = (side, props = {}) => el('span', { class: `th-dot th-p${side}`, ...props }, icon('shape-' + side, 'dot-shape'));
     const ldCcw = ([r, c]) => [14 - c, r];
     const ldCw = ([r, c]) => [c, 14 - r];
     const ldCwN = (rc, n) => { for (let i = 0; i < n; i++) rc = ldCw(rc); return rc; };
@@ -1956,11 +1998,11 @@
         const p = v.players.find(x => x.seat === sd.seat) || { seat: sd.seat, name: '?', score: 0 };
         opps.append(el('li', { class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
           el('div', { class: 'player-head' },
-            el('span', { class: `th-dot th-p${sd.side}`, 'aria-hidden': 'true', text: LD_SHAPES[sd.side] }),
+            pawnEl(sd.side, { 'aria-hidden': 'true' }),
             el('span', { class: 'seat-name', text: p.name }), badges(p)),
           el('span', { class: 'muted', text: sd.place ? `${medal(sd.place)} ${T('ld.place', { n: sd.place })}`
             : `${T('ld.home_n', { n: sd.home, t: r.npawns })} · ${T('ld.yard_n', { n: sd.yard })}` }),
-          el('span', { class: 'opp-score', text: '🏆 ' + p.score })));
+          el('span', { class: 'opp-score' }, icon('trophy'), ' ' + p.score)));
       }
 
       // dice
@@ -1969,7 +2011,7 @@
         dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
           class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('ld_roll', {}, e.currentTarget),
-        }, '🎲 ' + T('th.throw'))));
+        }, icon('dice'), T('th.throw'))));
 
       // what I can move
       const movable = new Map();   // shown square -> pawn index
@@ -1989,7 +2031,7 @@
           class: `ld-yard ld-c${side}` + (seat == null ? ' ld-empty' : '') + (seat === r.turn_seat ? ' ld-turn' : ''),
           style: `grid-area: ${Math.min(a[0], b[0]) + 1} / ${Math.min(a[1], b[1]) + 1} / span 6 / span 6`,
           'aria-label': seat == null ? null : `${T('ld.yard')}: ${nameOf(seat)}`,
-        }, el('span', { class: 'ld-yard-mark', 'aria-hidden': 'true', text: seat == null ? '' : LD_SHAPES[side] })));
+        }, seat == null ? null : el('span', { class: 'ld-yard-mark', 'aria-hidden': 'true' }, icon('pawn'))));
       }
       // centre: each colour's triangle points at its own lane
       const seg = { top: 'var(--th-cell)', right: 'var(--th-cell)', bottom: 'var(--th-cell)', left: 'var(--th-cell)' };
@@ -2001,7 +2043,7 @@
       const homeHere = r.sides.filter(sd => sd.home > 0);
       board.append(el('div', {
         class: 'ld-centre', style: `grid-area: 7 / 7 / span 3 / span 3; background: conic-gradient(from -45deg, ${seg.top} 0 90deg, ${seg.right} 0 180deg, ${seg.bottom} 0 270deg, ${seg.left} 0 360deg)`,
-      }, el('span', { class: 'ld-home' }, homeHere.map(sd => el('span', { class: `th-dot th-p${sd.side}`, text: sd.home })))));
+      }, el('span', { class: 'ld-home' }, homeHere.map(sd => el('span', { class: `th-dot th-p${sd.side} th-count`, text: sd.home })))));
 
       // squares: the shared track and each colour's lane
       const cells = [];
@@ -2030,17 +2072,17 @@
         const can = movable.has(k);
         const cls = c.cls + (targets.has(k) ? ' ld-target' : '') + (can ? ' ld-can' : '');
         const dots = here.length ? el('span', { class: 'ld-dots' + (here.length > 1 ? ' ld-many' : '') }, here.map(pw =>
-          el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }), text: LD_SHAPES[sideOf[pw.seat]] }))) : null;
+          pawnEl(sideOf[pw.seat], { 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }) }))) : null;
         if (c.cls === 'ld-slot' && !here.length) continue;
         board.append(can
           ? el('button', { class: cls, type: 'button', style: at(c.rc), 'data-k': c.rc.join(','),
               'aria-label': here.some(pw => pw.pos === -1) ? T('ld.out') : T('th.move_here'),
               onclick: (e) => act('ld_move', { pawn: movable.get(k) }, e.currentTarget) }, dots)
-          : el('div', { class: cls, style: at(c.rc), 'data-k': c.rc.join(',') }, dots));
+          : el('div', { class: cls, style: at(c.rc), 'data-k': c.rc.join(',') }, c.cls.includes('ld-star') && icon('star', 'ld-star-ico'), dots));
       }
       // the board first, so it is on screen on a phone; then the die, then the players
-      stage.append(el('section', { class: 'card th-wrap ld-wrap' }, board), dice, opps,
-        el('p', { class: 'muted th-legend', text: T('ld.legend') }));
+      stage.append(opps, el('section', { class: 'card th-wrap ld-wrap' }, board,
+        el('p', { class: 'muted th-legend', text: T('ld.legend') })), dice);
     }
 
     // S7 Final results
@@ -2069,7 +2111,7 @@
           ? el('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('rematch', {}, e.currentTarget) }, T('final.rematch'))
           : el('p', { class: 'muted', text: T('final.waiting_host') }),
         el('div', { class: 'share' },
-          el('a', { class: 'btn btn-wa', href: 'https://wa.me/?text=' + encodeURIComponent(shareText), target: '_blank', rel: 'noopener' }, '🟢 ', T('final.share')),
+          el('a', { class: 'btn btn-wa', href: 'https://wa.me/?text=' + encodeURIComponent(shareText), target: '_blank', rel: 'noopener' }, icon('whatsapp'), T('final.share')),
           el('a', { class: 'btn btn-ghost', href: 'index.php', text: T('final.new_room') }))));
     }
 

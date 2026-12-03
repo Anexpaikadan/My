@@ -32,9 +32,13 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   console.log('1. create from the home page');
   const a = await player('Anu', { width: 390, height: 844 });
   await a.goto(ROOT + 'index.php');
-  await a.locator('#nick').fill('Anu');
-  await a.locator('label.choice', { hasText: 'Ludo' }).click();
+  check(await a.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), 'home fits the screen: the page does not scroll');
+  await a.locator('.game-tile', { hasText: 'Ludo' }).click();
+  await a.locator('#game-sheet').waitFor();
+  check(await a.getByRole('dialog').isVisible(), 'tapping Ludo opens its set-up pop-up');
+  check(await a.locator('#gs-icon svg').count() === 1, 'the pop-up shows Ludo\'s own icon');
   check(await a.getByText('Quick: 2 pawns').isVisible(), 'Ludo options show: players, games, mode');
+  await a.locator('#nick').fill('Anu');
   await a.locator('[data-for="ludo"] label', { hasText: '4' }).first().click();
   await a.screenshot({ path: path.join(SHOTS, 'L1-home-ludo-390.png'), fullPage: false });
   await a.locator('#create-form button[type=submit]').click();
@@ -87,11 +91,13 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   await a.keyboard.press('Enter');                           // keyboard works
   await a.waitForFunction(() => document.querySelector('.die')?.textContent !== '–', null, { timeout: 8000 });
   await a.waitForTimeout(1200);
+  const pip = await a.locator('.die .pip.on').first().boundingBox();
+  check(pip && pip.width >= 5 && pip.height >= 5, `the die shows its dots after a throw (dot ${pip ? Math.round(pip.width) : 0}px)`);
   const choosing = await a.locator('button.ld-can').count();
   if (choosing) {
     check(await a.locator('.banner-act').textContent().then(t => /Tap a glowing pawn/.test(t)), 'asked to pick a pawn');
     await a.screenshot({ path: path.join(SHOTS, 'L3-ludo-pick-390.png') });
-    const before = await a.locator('.die').textContent();
+    const before = await a.locator('.die').getAttribute('aria-label');
     await a.locator('button.ld-can').first().click();
     await a.waitForTimeout(1500);
     check(await a.locator('button.ld-can').count() === 0, `moved a pawn after throwing ${before}`);
