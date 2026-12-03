@@ -1087,14 +1087,27 @@
         if (best && best.seat === me) confetti();
         return;
       }
-      if (prev && prev.room.status === 'waiting' && v.room.status === 'playing') { Sound.play('start'); buzz(80); return; }
+      if (prev && prev.room.status === 'waiting' && v.room.status === 'playing') {
+        Sound.play('start'); buzz(80);
+        callout(T('fx.game_on'), 'game-' + v.room.game, 'start');
+        // the first turn of the game: this branch returns early, so cue it here (it used to go silent)
+        if (r && r.phase === 'turns' && r.turn_seat === me) {
+          setTimeout(() => { Sound.play('turn'); buzz(120); }, 900);
+          callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn');
+        }
+        return;
+      }
       if (!r) return;
       const newRound = !pr || pr.no !== r.no || (prev && prev.room.status !== v.room.status);
+      if (prev && pr && newRound && v.room.status === 'playing' && v.room.rounds_total > 1) {
+        callout(T(UNIT_KEY[v.room.game] || 'room.round_of', { n: v.room.current_round, total: v.room.rounds_total }), 'game-' + v.room.game, 'round');
+      }
       if (v.room.game === 'kallan_police') {
         if (newRound) Sound.play('chit');
         if (r.phase === 'guess' && r.police_seat === me && (newRound || pr.phase !== 'guess')) {
           setTimeout(() => Sound.play('turn'), 300);
           buzz(120);
+          callout(T('fx.your_turn'), 'role-police', 'turn');
         }
         if (r.phase === 'scored' && pr && pr.phase === 'guess') Sound.play(r.guess && r.guess.correct ? 'caught' : 'bad');
       } else if (v.room.game === 'kazhutha' || v.room.game === 'thaayam' || v.room.game === 'ludo') {
@@ -1108,7 +1121,7 @@
         const myTurn = r.phase === 'turns' && r.turn_seat === me && (kz || r.stage === 'roll');
         const wasMyTurn = pr && !newRound && pr.phase === 'turns' && pr.turn_seat === me && (kz || pr.stage === 'roll');
         const lastChanged = pr && JSON.stringify(pr.last) !== JSON.stringify(r.last);
-        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); }
+        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn'); }
         else if (kz && lastChanged && r.last && r.last.type === 'cut') Sound.play('bad');
         else if (kz && (lastChanged || (pr && !newRound && pr.trick.length !== r.trick.length))) Sound.play('play');
         else if (newRound) Sound.play('deal');                  // dice-game moves sound through Feel (step, capture, home)
@@ -1120,7 +1133,7 @@
         }
         const myTurn = r.phase === 'turns' && r.turn_seat === me && !r.my_out;
         const wasMyTurn = pr && pr.phase === 'turns' && pr.turn_seat === me && !newRound;
-        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); }
+        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn'); }
         else if (pr && !newRound && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) Sound.play('play');
         else if (newRound) Sound.play('deal');
       }
@@ -1509,6 +1522,39 @@
           .finished.then(() => { n.style.zIndex = ''; }, () => {});
       },
     };
+
+    // ---- callout banner (step 4): "Game on!", "Game 2 of 3", "Your turn!" sweep across, hold, sweep off.
+    // Never blocks a tap (pointer-events: none), queued so two never overlap; the same words are already on the
+    // stage for screen readers, so the banner itself is aria-hidden.
+    const calloutQ = [];
+    let calloutBusy = false;
+    function callout(text, iconName, kind) {
+      if (calloutQ.length > 1) calloutQ.shift();                  // never fall far behind the game
+      calloutQ.push({ text, iconName, kind });
+      if (!calloutBusy) nextCallout();
+    }
+    function nextCallout() {
+      const c = calloutQ.shift();
+      if (!c) { calloutBusy = false; return; }
+      calloutBusy = true;
+      const game = ($('.topbar-home') || {}).dataset?.game || '';
+      const n = el('div', { class: 'callout callout-' + c.kind + (game ? ' gt-' + game : ''), 'aria-hidden': 'true' },
+        el('span', { class: 'co-icon' }, icon(c.iconName)), el('strong', { text: c.text }));
+      document.body.append(n);
+      const end = () => { n.remove(); nextCallout(); };
+      if (calm.matches || !n.animate) {
+        n.animate ? n.animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 1100 }).finished.then(end, end)
+          : setTimeout(end, 1100);
+        return;
+      }
+      n.animate([
+        { transform: 'translate(-50%, -50%) translateX(-60vw) skewX(-12deg)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) translateX(3vw) skewX(4deg)', opacity: 1, offset: .2 },
+        { transform: 'translate(-50%, -50%)', opacity: 1, offset: .28 },
+        { transform: 'translate(-50%, -50%) scale(1.02)', opacity: 1, offset: .78 },
+        { transform: 'translate(-50%, -50%) translateX(60vw) skewX(-12deg)', opacity: 0 },
+      ], { duration: 1250, easing: 'cubic-bezier(.3, .7, .4, 1)' }).finished.then(end, end);
+    }
 
     // ---- weight of a move: a plain move ticks along, a capture hits hard (shake, ring, buzz), a pawn home bursts.
     // Sounds play with reduced motion too; only the movement is skipped.
@@ -2329,11 +2375,16 @@
       const ranked = [...v.players].filter(p => !p.left || !rummy)
         .sort((a, b) => (rummy ? a.score - b.score : b.score - a.score));
       const medals = ['🥇', '🥈', '🥉'];
+      // the big moment plays once per finished game, not again on every redraw of the same result
+      const finalKey = v.room.code + ':' + v.room.rounds_total + ':' + ranked.map(p => p.seat + '=' + p.score).join(',');
+      const fresh = S.finalKey !== finalKey;
+      S.finalKey = finalKey;
+      const iWon = ranked.length > 0 && ranked[0].seat === v.me.seat;
       const list = el('ol', { class: 'ranking' });
-      ranked.forEach((p, i) => list.append(el('li', { class: 'rank' + (i === 0 ? ' rank-top' : '') },
+      ranked.forEach((p, i) => list.append(el('li', { class: 'rank' + (i === 0 ? ' rank-top' : ''), style: `--i: ${i}` },
         el('span', { class: 'rank-medal', 'aria-hidden': 'true', text: medals[i] || String(i + 1) }),
         el('span', { class: 'seat-name', text: p.name }), badges(p),
-        el('b', { class: 'rank-score', text: String(p.score) }))));
+        el('b', { class: 'rank-score', 'data-score': String(p.score), text: String(p.score) }))));
 
       const lines = ranked.map((p, i) => `${medals[i] || (i + 1) + '.'} ${p.name} — ${p.score}`);
       const home = location.href.replace(/room\.php.*$/, '');
@@ -2341,7 +2392,11 @@
         game: T('game.' + v.room.game), rounds: roundsLabel(v.room), lines: lines.join('\n'), url: home,
       });
 
-      stage.append(el('section', { class: 'card stack' },
+      stage.append(el('section', { class: 'card stack final-card' + (fresh ? ' is-fresh' : '') },
+        el('div', { class: 'result-hero ' + (iWon ? 'is-win' : 'is-lose') },
+          el('span', { class: 'rh-rays', 'aria-hidden': 'true' }),
+          el('span', { class: 'rh-badge', 'aria-hidden': 'true' }, icon(iWon ? 'trophy' : 'medal')),
+          el('strong', { class: 'rh-title', text: T(iWon ? 'fx.you_win' : 'fx.good_game') })),
         el('p', { class: 'eyebrow', text: T(rummy ? 'final.over_rummy' : 'final.over') }),
         ranked.length > 0 && el('h2', { text: T('final.wins', { name: ranked[0].name }) }),
         list,
@@ -2351,6 +2406,20 @@
         el('div', { class: 'share' },
           el('a', { class: 'btn btn-wa', href: 'https://wa.me/?text=' + encodeURIComponent(shareText), target: '_blank', rel: 'noopener' }, icon('whatsapp'), T('final.share')),
           el('a', { class: 'btn btn-ghost', href: 'index.php', text: T('final.new_room') }))));
+      // scores count up from 0 once, after the rows have slid in
+      if (fresh && !calm.matches) {
+        stage.querySelectorAll('.final-card .rank-score').forEach((b, i) => {
+          const to = Number(b.dataset.score) || 0;
+          b.textContent = '0';
+          const t0 = performance.now() + 500 + i * 90;
+          const step = (now) => {
+            const k = Math.min(1, Math.max(0, (now - t0) / 700));
+            b.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3))));
+            if (k < 1 && b.isConnected) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+      }
     }
 
     Object.assign(RENDER, { kallan_police: renderKP, rummy: renderRummy, kazhutha: renderKazhutha, thaayam: renderThaayam, ludo: renderLudo });

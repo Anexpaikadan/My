@@ -1230,3 +1230,45 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ================================================================ step 4: callout banners and the result card */
+/* "Game on!", "Game 2 of 3", "Your turn!": a slanted band that sweeps across the middle of the screen (app.js callout) */
+.callout {
+  position: fixed; left: 50%; top: 42%; z-index: 80; pointer-events: none;
+  display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s6);
+  white-space: nowrap; font-size: clamp(1.4rem, 7vw, 2.2rem); color: var(--brand-ink);
+  background: linear-gradient(90deg, transparent, var(--g, var(--brand)) 12%, var(--g, var(--brand)) 88%, transparent);
+  transform: translate(-50%, -50%); text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, .45));
+}
+.callout strong { font-weight: 900; letter-spacing: .02em; }
+.co-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(10, 14, 24, .85); color: var(--g, var(--brand)); }
+.co-icon .ico { width: 30px; height: 30px; }
+.callout-turn { top: 50%; }
+
+/* the result card: trophy (or medal) on light rays, rows slide in, scores count up (once: .is-fresh) */
+.result-hero { position: relative; display: grid; justify-items: center; gap: var(--s2); padding: var(--s3) 0 var(--s1); overflow: hidden; }
+.rh-rays {
+  position: absolute; top: -40px; width: 240px; height: 240px; border-radius: 50%; pointer-events: none; opacity: .5;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 45%, transparent) 0 10deg, transparent 10deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%);
+}
+.rh-badge {
+  position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe39a, var(--accent) 55%, #8a5d10); color: #3a2604;
+  box-shadow: 0 0 0 4px rgba(10, 14, 24, .6), 0 0 32px rgba(242, 165, 58, .55);
+}
+.rh-badge .ico { width: 48px; height: 48px; }
+.rh-title { position: relative; font-size: var(--fs-xl); font-weight: 900; color: var(--brand); }
+.result-hero.is-lose .rh-badge { background: radial-gradient(circle at 35% 30%, #eef2f8, #a3acbf 55%, #5b6478); color: #1a2030; box-shadow: 0 0 0 4px rgba(10, 14, 24, .6); }
+.result-hero.is-lose .rh-rays { opacity: .18; }
+.result-hero.is-lose .rh-title { color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .rh-rays { animation: rh-spin 14s linear infinite; }
+  .final-card.is-fresh .rh-badge { animation: rh-pop 620ms cubic-bezier(.3, 1.6, .5, 1) 120ms both; }
+  .final-card.is-fresh .rh-title { animation: menu-drop 420ms cubic-bezier(.3, 1.4, .5, 1) 380ms both; }
+  .final-card.is-fresh .rank { animation: rank-in 380ms var(--ease) both; animation-delay: calc(450ms + var(--i, 0) * 90ms); }
+}
+@keyframes rh-spin { to { rotate: 1turn; } }
+@keyframes rh-pop { 0% { opacity: 0; scale: .2; rotate: -25deg; } 70% { opacity: 1; scale: 1.12; rotate: 6deg; } }
+@keyframes rank-in { from { opacity: 0; translate: -24px 0; } }

@@ -92,8 +92,12 @@
   let reg = null;
   if ('serviceWorker' in navigator) {
     let reloading = false;
+    // Reload only when a new version replaces one that already ran this page ("Update now"). On a first visit
+    // the worker claims the page as it installs: that is not an update, and reloading then threw new players
+    // back to the start a moment after they arrived.
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloading) return;
+      if (reloading || !hadController) return;
       reloading = true;
       location.reload();
     });
