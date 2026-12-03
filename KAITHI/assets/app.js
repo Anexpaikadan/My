@@ -222,6 +222,7 @@
       if (!on || !ensure()) return;
       if (files[name]) { playFile(name); return; }
       if (ctx.state !== 'running') { try { await ctx.resume(); } catch { return; } }
+      if (playSample(name)) return;                     // recorded win/lose tune; the synth version until it loads
       if (bus) { const old = bus; old.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => old.disconnect(), 400); }
       bus = ctx.createGain();
       bus.connect(master);
@@ -256,6 +257,7 @@
       turn: ['turn'], tick: ['tick'], tap: ['tap-1', 'tap-2'], open: ['open'], close: ['close'],
       minimize: ['minimize'], maximize: ['maximize'], denied: ['denied'], 'msg-in': ['msg-in'], 'msg-out': ['msg-out'],
       toggle: ['toggle'], good: ['good'], bad: ['bad'],
+      win: ['win'], lose: ['lose'],                                 // recorded end-of-game tunes
     };
     const ALIAS = { card: 'play', flip: 'deal', chat: 'msg-in' };       // older names used around the code
     const GAP = { tick: 300, step: 60, tap: 50, 'msg-in': 250 };       // per-sound rate limit (ms)
@@ -288,7 +290,8 @@
       lastAt[name] = now;
       const src = ctx.createBufferSource();
       src.buffer = buffers[take];
-      src.playbackRate.value = (opts.rate || 1) * (1 + (Math.random() - 0.5) * 0.08);   // ±4% pitch
+      const jitter = name === 'win' || name === 'lose' ? 0 : 0.08;                     // music stays in tune
+      src.playbackRate.value = (opts.rate || 1) * (1 + (Math.random() - 0.5) * jitter);  // ±4% pitch on effects
       const g = ctx.createGain();
       g.gain.value = (opts.vol ?? 1) * (VOL[name] ?? 1);
       src.connect(g).connect(master);

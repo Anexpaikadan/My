@@ -248,3 +248,14 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - The Throw button reacts in 5 ms.
   - Minimise to the round button takes 259 ms, including the 200 ms animation.
 - `ASSET_VERSION` is 24.
+
+## v25: win and lose music
+
+- **Win and lose music:** recorded tunes from Kenney's CC0 Short Music Jingles pack (steel drums).
+  - Win: tune 02, a rising major tune (1.4 s).
+  - Lose: tune 07, a falling minor tune (1.55 s).
+  - Size: 37 KB at 96 kbps.
+  - Their hashes match the pack's manifest.
+- **How they play:** they are not pitch-shifted. The synth versions play until the files have loaded, and an owner file in `sounds.json` still overrides both.
+- **Checked in a browser:** the win and lose sounds play the 1.39 s and 1.55 s recordings at a playback rate of exactly 1.
+- `ASSET_VERSION` is 25.

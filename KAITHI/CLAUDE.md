@@ -193,7 +193,7 @@ function render(v) {
     2. add the takes to `SFX`;
     3. add a row to `AUDIO.md`.
   - Only sounds that are free for commercial use with no credit required (CC0 or the Pixabay/Mixkit licences).
-- **Themes:** win, lose, start, caught and open are still Web Audio synth tones. An owner can override one by dropping a file into `assets/sounds/` and listing it in `sounds.json` (see that folder's README.txt).
+- **Themes:** win and lose are recorded CC0 tunes (`assets/sfx/win.mp3`, `lose.mp3`, played at true pitch). Start, caught and open are still Web Audio synth tones. An owner can override one by dropping a file into `assets/sounds/` and listing it in `sounds.json` (see that folder's README.txt).
 - **Move weight:** in Ludo and Thaayam, `Feel` (in app.js) plays `step` for each square. A capture adds a board shake, a ring at the pawn and a buzz. A pawn reaching home adds sparks.
   - With reduced motion the movement is skipped but the sound stays.
 - **Script errors:** a script error shows the error card (`showErrorCard`, `.err-card`), with Reload, Copy details and Close. Network refusals stay as toasts.

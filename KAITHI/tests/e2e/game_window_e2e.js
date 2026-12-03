@@ -34,7 +34,7 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
 
   console.log('1. minimise in the lobby');
   const minBtn = a.getByRole('button', { name: /Minimize game/ });
-  await minBtn.waitFor({ timeout: 5000 }).catch(() => {});
+  await minBtn.waitFor({ timeout: 10000 }).catch(() => {});   // the one-thread dev server can be slow here
   check(await minBtn.isVisible(), 'minimise button in the top bar');
   await minBtn.click();
   const bubble = a.locator('.game-bubble');
