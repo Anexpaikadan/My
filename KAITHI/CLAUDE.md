@@ -50,7 +50,7 @@ Each feature follows this pattern: `lib/<game>_rules.php` holds the pure rules, 
 | styling | one global `assets/style.css`, CSS custom properties. No Tailwind, Sass or CSS-in-JS. |
 | build | none. Files are served as they are. |
 | cache busting | `ASSET_VERSION` in `lib/layout.php` is added to CSS/JS URLs and names the SW cache. **Bump it on every CSS or JS change.** |
-| page transitions | `@view-transition { navigation: auto; }` |
+| page transitions | `@view-transition { navigation: auto; }`: push/slide, a `back` type set on `pagereveal` (layout.php), and the game icon shared as `view-transition-name: game-icon` |
 | animation | CSS keyframes and the Web Animations API (`el.animate`). No animation library. |
 | third-party JS | only the QR generator from cdnjs (`QR_LIB`), loaded on the pages that need it |
 
@@ -134,6 +134,10 @@ el('button', { class: 'btn btn-primary', type: 'button', 'aria-label': T('ld.rol
 | sheet (modal) | `sheet({icon, title, text, body, actions})` in shell.js | |
 | confetti | `confetti()` | only on the winner's phone |
 | tab bar | `tab_bar($active)` + `tab_icon($name)` (PHP) | menu pages only, never inside a game |
+| splash | `#splash.splash` in index.php + `initSplash()` | once per visit (`kg_splash` in sessionStorage); `html.show-splash` is set by an inline script before the first paint; preloads the sounds (`Sound.preload`) and calls `Sound.welcome()` on the tap |
+| menu build-in | `html.home-anim` (inline script) holds the hero, tiles and tab bar at their first frame; `body.home-in` runs them | tiles carry `--i` for the stagger; an inline 2.5 s fallback adds `home-in` if app.js never runs |
+| callout banner | `callout(text, iconName, kind)` in app.js → `.callout.callout-<kind>` | "Game on!", "Game N of M", "Your turn!"; queued, `pointer-events: none`, `aria-hidden` (the stage says the same) |
+| result card | `renderFinal` → `.final-card` > `.result-hero.is-win / .is-lose` | trophy or medal over `.rh-rays`; rows slide in and scores count up only when `.is-fresh` (once per finished game, keyed by `S.finalKey`) |
 
 ### Per-game renderers
 `renderLobby`, `renderKP`, `renderRummy`, `renderRummyResult`, `renderKazhutha`, `renderThaayam`, `renderLudo`, `renderFinal`, `renderGone`. `render(v)` rebuilds `#stage` from the polled view `v` every time `v.version` changes:
@@ -156,7 +160,9 @@ function render(v) {
 4. Use the duration tokens: CSS uses `var(--t-*)` and `var(--ease)`, JS uses `EASE`. Keep everything under 500ms except loops and confetti.
 5. **Reduced motion is mandatory.** In JS, check `calm.matches` and skip. In CSS, put looping or decorative animation inside `@media (prefers-reduced-motion: no-preference)`. The game must play the same with motion off.
 6. Animate only `transform` and `opacity` (and `box-shadow` for glows). Don't animate layout properties.
-7. Tests must not depend on animation timing. Wait for the end state (for example `locator.waitFor()`), not for a fixed delay.
+7. **Entrance animations use the separate `translate`, `scale` and `rotate` properties**, never `transform`, so they cannot fight a component's own transform (centring, hover, press).
+8. **A big moment plays once.** The stage is rebuilt on every poll, so a celebration (result card, count-up) is keyed and only replays for a new result.
+9. Tests must not depend on animation timing. Wait for the end state (for example `locator.waitFor()`), not for a fixed delay.
 
 ---
 
@@ -214,6 +220,7 @@ function render(v) {
    ```bash
    php tests/ludo_rules_test.php                          # and the other *_rules_test.php
    rm -rf /tmp/kg_rl; python3 tests/ludo_api_test.py      # clear the rate limit between suites
-   NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # game_window, ludo, voice, motion
+   NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # gamefeel, game_window, ludo, voice, motion
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.
+9. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.

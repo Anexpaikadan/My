@@ -291,3 +291,29 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - caught is a two-note leap up (a "gotcha!"), not a falling sting;
   - the opening tune dips, then lifts.
 - `ASSET_VERSION` is 28.
+
+## v29 to v33: game-app feel, step by step (details in UPDATES.md)
+
+- **Step 1 (v29): splash screen.**
+  - Five game icons pop in; KAITHI drops in letter by letter; the kasavu line draws.
+  - The sounds preload behind a progress bar, then "Tap to play" appears (ready after about 1.5 s locally; 3.5 s at most).
+  - Shows once per visit; a tap at any moment skips it.
+- **Step 2 (v30): menu build-in.**
+  - The title drops in, the tiles pop in 60 ms apart, the tab bar slides up and the icons bob.
+  - Tiles have a pressable 3D edge.
+  - Inline fallback: the menu shows anyway after 2.5 s.
+- **Step 3 (v31): screen transitions.**
+  - A push and slide between pages, reversed when going back.
+  - The game icon flies from the pop-up into the room's top bar.
+  - room.php renders the badge on the server.
+- **Step 4 (v32, v33): callouts and the result card.**
+  - "Game on!", "Game N of M" and "Your turn!" sweep across the screen.
+  - Result card: a trophy or medal hero, rows that slide in, and a score count-up, played once per result.
+- **Fixed:**
+  - the first turn of a game was silent;
+  - the service worker's first install reloaded the page on a first visit.
+- **Speed:** the splash and the menu build-in, measured with phone_perf at 390×844, 3× pixels and 4× CPU: median 16.7 ms, worst 16.8 ms, nothing over 50 ms.
+- **Tests:**
+  - gamefeel 18/18, game_window 22/22, motion 8/8, ludo 21/21, voice 21/21;
+  - api 58, ludo_api 27, rummy_api 40, new_games_api 32, voice_api 31;
+  - rules 42 + 64 + 51.
