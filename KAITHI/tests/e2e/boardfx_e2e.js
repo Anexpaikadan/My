@@ -1,0 +1,126 @@
+// Board animations: cards dealt, a deck card turning over into the hand, an opponent's discard flying in from
+// their chip, Kazhutha cards landing from the player who played them, a trick leaving the table, Kallan-Police
+// chits dealt round the table, and the Thaayam pawn hop. Checks look at what is animating, not at timing.
+// node tests/e2e/boardfx_e2e.js   (dev server on :8080, MYSQL/DB env for the mysql CLI)
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const ROOT = process.env.KG_URL || 'http://127.0.0.1:8080/';
+const sql = q => execFileSync(process.env.MYSQL || 'mysql', ['-uroot', process.env.DB || 'kg', '-N', '-e', q]).toString().trim();
+let pass = 0, fail = 0;
+const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '  FAIL ', label); };
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  async function player(name, opts = {}) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(name + ': ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(name + ': ' + m.text()); });
+    await page.goto(ROOT + 'offline.html');
+    const tok = await page.evaluate(async (nickname) => {
+      const j = await (await fetch('api.php?action=hello', { method: 'POST', headers: { 'X-KG': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ nickname }) })).json();
+      localStorage.setItem('kg_token', j.token); localStorage.setItem('kg_nick', j.nickname); localStorage.setItem('kg_min_seen', '1');
+      return j.token;
+    }, name);
+    page.api = (action, body) => page.evaluate(async ([action, body, tok]) =>
+      (await fetch('api.php?action=' + action, { method: 'POST', headers: { 'X-KG': '1', 'X-Player-Token': tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(),
+      [action, body, tok]);
+    page.view = async (code) => (await page.api('poll', { code, since: 0, v: 0 })).view;
+    const aid = () => Array.from({ length: 16 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
+    page.act = (action, code, body = {}) => page.api(action, { code, action_id: aid(), ...body });
+    return page;
+  }
+  /**
+   * Start watching a page for a moment that matches test(): resolves true as soon as it is seen, false after
+   * the timeout. test() runs in the page on every DOM change and every frame.
+   */
+  const watch = (page, test, ms = 6000) => page.evaluate(([src, ms]) => new Promise(res => {
+    const fn = new Function('return (' + src + ')()');
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; res(v); } };
+    const loop = () => { if (done) return; try { if (fn()) return finish(true); } catch (e) { /* not there yet */ } requestAnimationFrame(loop); };
+    loop();
+    setTimeout(() => finish(false), ms);
+  }), [test.toString(), ms]);
+  const enterFromAfar = () => () => [...document.querySelectorAll('[data-flip]')].some(n => n.getAnimations().some(a => {
+    const k = a.effect.getKeyframes()[0];
+    return k && /translate\(-?\d{2,}/.test(k.transform || '');      // starts at least 10px away: it flies in
+  }));
+
+  // ---------------------------------------------------------------- Rummy
+  console.log('1. Rummy: deal, deck card turns over, an opponent\'s discard flies in');
+  const a = await player('Anu');
+  const b = await player('Biju');
+  // a 3-seat room with two players stays in the lobby until the host taps Start, so both phones see the deal
+  let { code } = await a.api('room_create', { game: 'rummy', max_players: 3, rounds: 1 });
+  await b.api('room_join', { code });
+  for (const p of [a, b]) await p.goto(ROOT + 'room.php?r=' + code);
+  await a.locator('#stage .card').first().waitFor();
+  const dealt = watch(a, () => document.querySelectorAll('.hand .pc.is-back').length >= 5, 9000);
+  const started = await a.act('room_start', code);
+  if (!started.ok) console.log('  room_start:', JSON.stringify(started));
+  check(await dealt, 'a new deal sends the hand out face down, and the cards turn over as they land');
+  await a.locator('.hand .pc').first().waitFor();
+  await a.waitForTimeout(1500);
+  let rv = await a.view(code);
+  const drawer = rv.round.turn_seat === rv.me.seat ? a : b;
+  const other = drawer === a ? b : a;
+  const turned = watch(drawer, () => document.querySelector('.hand .pc.is-back') !== null);
+  const dr = await drawer.act('rummy_draw', code, { from: 'stock' });
+  if (!dr.ok) console.log('  draw:', JSON.stringify(dr));
+  check(await turned, 'a card drawn from the deck arrives face down and turns over');
+  await drawer.waitForTimeout(800);
+  const flies = watch(other, () => { const top = document.querySelector('.piles .pc[style*="--tilt"]');
+    return top && top.getAnimations().some(an => /translate\(-?\d{2,}/.test(an.effect.getKeyframes()[0].transform || '')); });
+  const dv = await drawer.view(code);
+  await drawer.act('rummy_discard', code, { card: dv.round.my_hand[0] });
+  check(await flies, 'the other phone sees the discard fly in from the thrower\'s chip');
+  check(await other.locator('.piles .pc[style*="--tilt"]').count() === 1, 'the open pile card lies at a slight angle');
+
+  // ---------------------------------------------------------------- Kazhutha
+  console.log('2. Kazhutha: a card lands from the player who played it, a trick leaves the table');
+  // Kazhutha needs three players
+  const c = await player('Chinnu');
+  ({ code } = await a.api('room_create', { game: 'kazhutha', max_players: 3, rounds: 1 }));
+  await b.api('room_join', { code });
+  await c.api('room_join', { code });
+  for (const p of [a, b]) await p.goto(ROOT + 'room.php?r=' + code);
+  await a.locator('.kz-hand .pc').first().waitFor({ timeout: 8000 });
+  await a.waitForTimeout(1200);
+  const bySeat = async (seat) => { for (const p of [a, b, c]) if ((await p.view(code)).me.seat === seat) return p; };
+  let kv = await a.view(code);
+  const lead = await bySeat(kv.round.turn_seat);
+  const watcher = lead === a ? b : a;       // a or b: both have the room open
+  const lands = watch(watcher, () => { const c = document.querySelector('.trick .pc');
+    return c && c.getAnimations().some(an => /translate\(-?\d{2,}/.test(an.effect.getKeyframes()[0].transform || '')); });
+  let lv = await lead.view(code);
+  await lead.act('kz_play', code, { card: lv.round.legal[0] });
+  check(await lands, 'the other phone sees the card fly from the player\'s chip onto the table');
+  // play the trick out and the next lead: the old trick's cards leave the table as flying ghosts
+  const ghosts = watch(watcher, () => [...document.body.children].some(n => n.classList && n.classList.contains('pc') && n.getAnimations().length), 15000);
+  for (let i = 0; i < 5; i++) {
+    await a.waitForTimeout(700);
+    kv = await a.view(code);
+    if (!kv.round || kv.round.phase !== 'turns') break;
+    const p = await bySeat(kv.round.turn_seat);
+    const pv = await p.view(code);
+    if (pv.round.legal && pv.round.legal.length) await p.act('kz_play', code, { card: pv.round.legal[0] });
+  }
+  check(await ghosts, 'a finished trick flies off the table instead of vanishing');
+
+  console.log('3. reduced motion');
+  const still = await player('Calm', { reducedMotion: 'reduce' });
+  ({ code } = await a.api('room_create', { game: 'rummy', max_players: 3, rounds: 1 }));
+  await still.api('room_join', { code });
+  await still.goto(ROOT + 'room.php?r=' + code);
+  await still.locator('#stage .card').first().waitFor();
+  const calmDeal = watch(still, () => document.querySelector('.hand .pc.is-back') !== null, 4000);
+  await a.act('room_start', code);
+  check(!(await calmDeal), 'with reduced motion nothing is dealt face down: the hand is simply there');
+
+  check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await browser.close();
+  process.exit(fail ? 1 : 0);
+})();

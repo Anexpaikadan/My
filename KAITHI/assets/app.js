@@ -416,7 +416,12 @@
   });
   document.addEventListener('DOMContentLoaded', paintSoundButtons);
   if (document.readyState !== 'loading') paintSoundButtons();
-  function buzz(ms) { if (Sound.on && navigator.vibrate) { try { navigator.vibrate(ms); } catch { /* ignore */ } } }
+  // Browsers only allow vibration after the player has tapped the page; before that the call is refused with a
+  // console error, so skip it.
+  function buzz(ms) {
+    const tapped = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+    if (Sound.on && navigator.vibrate && tapped) { try { navigator.vibrate(ms); } catch { /* ignore */ } }
+  }
 
   // ------------------------------------------------------------ API
   function actionId() {
@@ -2046,7 +2051,7 @@
       const opps = el('ul', { class: 'opps', 'aria-label': T('rm.players') });
       for (const s of r.seats) {
         const p = v.players.find(x => x.seat === s.seat) || { seat: s.seat, name: '?', score: 0 };
-        opps.append(el('li', { class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.out ? ' opp-out' : '') },
+        opps.append(el('li', { 'data-seat': s.seat, class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.out ? ' opp-out' : '') },
           el('div', { class: 'player-head' }, el('span', { class: 'seat-name', text: p.name }), badges(p)),
           el('span', { class: 'muted', text: s.out ? outLabel(s.out) : T('rm.n_cards', { n: s.cards }) }),
           el('span', { class: 'opp-score', text: T('rm.n_pts', { n: p.score }) })));
@@ -2061,12 +2066,14 @@
           el('span', { class: 'pile-note', text: T('rm.rank_jokers', { rank: rankLabel(w) }) })),
         el('div', { class: 'pile' }, el('span', { class: 'pile-label', text: T('rm.deck') }),
           el(canDraw ? 'button' : 'div', {
-            class: 'pc pc-back' + (canDraw ? ' is-live' : ''), type: canDraw ? 'button' : null,
+            class: 'pc pc-back rm-deck' + (canDraw ? ' is-live' : ''), type: canDraw ? 'button' : null,
             'aria-label': T('rm.take_deck', { n: r.stock_count }),
             onclick: canDraw ? (e) => act('rummy_draw', { from: 'stock' }, e.currentTarget) : null,
           }), el('span', { class: 'pile-note', text: T('rm.n_left', { n: r.stock_count }) })),
         el('div', { class: 'pile' }, el('span', { class: 'pile-label', text: T('rm.open_pile') }),
-          top ? cardEl(top, w, { onclick: canTakeTop ? (e) => act('rummy_draw', { from: 'discard' }, e.currentTarget) : null })
+          // an opponent's discard flies in from their chip (the one whose turn just ended), tossed at a slight angle
+          top ? cardEl(top, w, { tilt: true, from: thrownBy(r), 
+            onclick: canTakeTop ? (e) => act('rummy_draw', { from: 'discard' }, e.currentTarget) : null })
             : el('div', { class: 'pc pc-empty', 'aria-label': T('rm.empty') }),
           el('span', { class: 'pile-note', text: canDraw && top && isJoker(top, w) ? T('rm.no_joker_take') : (canTakeTop ? T('rm.tap_take') : '') }))));
 
@@ -2075,6 +2082,7 @@
       // my hand
       const handCard = c => cardEl(c, w, {
         selectable: true, selected: RM.sel.has(c), fresh: c === r.last_drawn,
+        from: c === r.last_drawn ? '.rm-deck' : null, turn: c === r.last_drawn,     // a deck card turns over on its way in
         onclick: () => { RM.sel.has(c) ? RM.sel.delete(c) : RM.sel.add(c); Sound.play('pick'); render(); },
       });
       const hand = el('section', { class: 'card hand', 'aria-label': T('rm.your_cards') });
@@ -2170,7 +2178,7 @@
       for (const s of r.seats) {
         const p = v.players.find(x => x.seat === s.seat) || { seat: s.seat, name: '?', score: 0 };
         const donkey = r.donkey === s.seat;
-        opps.append(el('li', { class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.safe ? ' opp-safe' : '') + (donkey ? ' opp-donkey' : '') },
+        opps.append(el('li', { 'data-seat': s.seat, class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.safe ? ' opp-safe' : '') + (donkey ? ' opp-donkey' : '') },
           el('div', { class: 'player-head' }, donkey && icon('game-kazhutha', 'kz-donkey'), el('span', { class: 'seat-name', text: p.name }), badges(p)),
           el('span', { class: 'muted', text: s.safe ? T('kz.safe_n', { n: s.safe }) : T('rm.n_cards', { n: s.cards }) }),
           el('span', { class: 'opp-score', text: `${T('kz.donkey_pts')}: ${p.score}` })));
@@ -2181,7 +2189,8 @@
       const shown = r.trick.length ? r.trick : (r.last ? r.last.trick : []);
       if (shown.length) {
         table.append(el('div', { class: 'trick' + (r.trick.length ? '' : ' trick-done') }, shown.map(t =>
-          el('div', { class: 'trick-card' }, cardEl(t.card, ''), el('span', { class: 'trick-name', text: nameOf(t.seat) })))));
+          el('div', { class: 'trick-card' }, cardEl(t.card, '', { tilt: true, from: `.opp[data-seat="${t.seat}"]` }),
+            el('span', { class: 'trick-name', text: nameOf(t.seat) })))));
       } else {
         table.append(el('p', { class: 'muted', text: T('kz.waiting_lead') }));
       }
@@ -2202,6 +2211,38 @@
             : el('div', { class: 'pc-dim' }, cardEl(c, '')))))));
       }
     }
+
+    // ---- card-game motion (board animations step 2) ----------------
+    /** The chip of the player who just threw onto the Rummy open pile (only when the pile grew). */
+    function thrownBy(r) {
+      const pr = Motion.prev && Motion.prev.round;
+      if (!pr || pr.no !== r.no || !(r.discard_count > pr.discard_count)) return null;
+      return `.opp[data-seat="${pr.turn_seat}"]`;
+    }
+    /** Cards fly out from a source one after another, face down, and turn over as they land. */
+    function dealFrom(nodes, from, opts = {}) {
+      [...nodes].forEach((n, i) => Motion.enter(n, { from, turn: opts.turn ?? true, spin: opts.spin, delay: 120 + Math.min(i, 14) * 45, duration: 420 }));
+      if (nodes.length) setTimeout(() => Sound.play('fan'), 140);
+    }
+    function dealChits() { /* board animations step 3 */ }
+    Motion.dealIn = function (v) {
+      const g = v.room.game;
+      if (g === 'rummy') dealFrom(stage.querySelectorAll('.hand .pc'), '.rm-deck');
+      else if (g === 'kazhutha') dealFrom(stage.querySelectorAll('.kz-hand .pc'), '.kz-table');
+      else if (g === 'kallan_police') dealChits(v);
+    };
+    /** Where a card that left the table went: Kazhutha tricks are thrown away, or picked up by whoever was cut. */
+    Motion.exitTo = function (key, v, prev) {
+      const pr = prev && prev.round;
+      // Rummy: someone took the open card; it flies to their chip (if it was me, it is in my hand: a normal move)
+      if (v.room.game === 'rummy' && pr && v.round && key === 'c' + pr.discard_top && v.round.discard_count < pr.discard_count) {
+        return `.opp[data-seat="${pr.turn_seat}"]`;
+      }
+      if (v.room.game !== 'kazhutha' || !key.startsWith('c')) return null;
+      const last = (v.round && v.round.last) || (prev && prev.round && prev.round.last);
+      if (last && last.type === 'cut' && last.taker != null && last.taker !== v.me.seat) return `.opp[data-seat="${last.taker}"]`;
+      return '.kz-gone';
+    };
 
     // Thaayam board -------------------------------------------------
     // The server sends board squares as [row, col]; we turn the board so your side is at the bottom.
@@ -2240,7 +2281,7 @@
       for (const sd of r.sides) {
         const p = v.players.find(x => x.seat === sd.seat) || { seat: sd.seat, name: '?', score: 0 };
         const waiting = r.pawns.filter(pw => pw.seat === sd.seat && pw.pos === -1).length;
-        opps.append(el('li', { class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
+        opps.append(el('li', { 'data-seat': sd.seat, class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
           el('div', { class: 'player-head' }, thPawn(sd.side, { 'aria-hidden': 'true' }),
             el('span', { class: 'seat-name', text: p.name }), badges(p)),
           el('span', { class: 'muted', text: `${T('th.home_n', { n: sd.home })} · ${T('th.waiting_n', { n: waiting })}` }),
@@ -2356,7 +2397,7 @@
       const opps = el('ul', { class: 'opps', 'aria-label': T('rm.players') });
       for (const sd of r.sides) {
         const p = v.players.find(x => x.seat === sd.seat) || { seat: sd.seat, name: '?', score: 0 };
-        opps.append(el('li', { class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
+        opps.append(el('li', { 'data-seat': sd.seat, class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
           el('div', { class: 'player-head' },
             pawnEl(sd.side, { 'aria-hidden': 'true' }),
             el('span', { class: 'seat-name', text: p.name }), badges(p)),
