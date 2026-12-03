@@ -808,3 +808,74 @@ button.vchip { cursor: pointer; }
 @media (min-width: 900px) {
   .game-min .chat { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 }
+
+/* ================================================================ motion + polish (2026-12-03)
+   Durations: --t-fast 120ms (press), --t-med 240ms (pop, slide), --t-slow 420ms (fly). Ease: --ease. */
+:root { --t-fast: 120ms; --t-med: 240ms; --t-slow: 420ms; --ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* buttons: press down, lift on hover (pointer devices) */
+.btn { transition: transform var(--t-fast) var(--ease), filter var(--t-med), background-color var(--t-med), box-shadow var(--t-med); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.97); }
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled), .btn-gold:hover:not(:disabled), .btn-wa:hover { transform: translateY(-1px); }
+  button.pc:hover { transform: translateY(-6px); }
+  .choice:hover .choice-body { border-color: var(--brand); }
+}
+button.pc { transition: transform var(--t-med) var(--ease), box-shadow var(--t-med); }
+button.pc:active { transform: translateY(-2px) scale(.97); }
+
+/* the die: real pips */
+.die-pips {
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  padding: 18%; gap: 6%; place-items: center;
+}
+.die-pips .pip { width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.die-pips .pip.on { background: var(--card-ink, #1a1206); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+.die-pips .die-blank { grid-column: 1 / -1; grid-row: 1 / -1; font-size: 1.4rem; color: #6b6b6b; }
+
+/* chat: new lines slide in */
+.msg-in { animation: msg-in var(--t-med) var(--ease) both; }
+.msg-me.msg-in { animation-name: msg-in-me; }
+@keyframes msg-in { from { opacity: 0; transform: translate(-10px, 6px); } }
+@keyframes msg-in-me { from { opacity: 0; transform: translate(10px, 6px); } }
+
+/* toasts rise in */
+.toast { animation: toast-in var(--t-med) var(--ease) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { transform: translate(-50%, 0); } }
+
+/* round game button pops in */
+.game-bubble:not([hidden]) { animation: gb-in 280ms var(--ease) both; }
+.game-bubble.is-mine:not([hidden]) { animation: gb-in 280ms var(--ease) both, gb-pulse 1.1s ease-in-out 280ms infinite; }
+@keyframes gb-in { from { opacity: 0; transform: scale(.3); } }
+
+/* players whose turn it is glow softly */
+.opp { transition: box-shadow var(--t-med), border-color var(--t-med), transform var(--t-med) var(--ease); }
+.opp-turn { transform: translateY(-2px); }
+
+/* voice: someone talking ripples */
+@media (prefers-reduced-motion: no-preference) {
+  .vchip.is-speaking .vchip-av { animation: talk .9s ease-out infinite; }
+}
+@keyframes talk {
+  0% { box-shadow: 0 0 0 0 rgba(52, 194, 122, .7), 0 0 0 3px var(--good); }
+  100% { box-shadow: 0 0 0 10px rgba(52, 194, 122, 0), 0 0 0 3px var(--good); }
+}
+
+/* Ludo / Thaayam squares you can move to breathe */
+@media (prefers-reduced-motion: no-preference) {
+  .ld-target, .th-target { animation: target 1.2s ease-in-out infinite; }
+}
+@keyframes target { 50% { box-shadow: inset 0 0 0 3px var(--brand), 0 0 10px rgba(242, 165, 58, .45); } }
+
+/* skeletons and cards on the stage get the same softness */
+.card { transition: box-shadow var(--t-med), border-color var(--t-med); }
+
+/* confetti for the winner */
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.confetti i {
+  position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: .95;
+  animation-name: confetti-fall; animation-timing-function: cubic-bezier(.25, .6, .4, 1); animation-fill-mode: forwards;
+}
+@keyframes confetti-fall {
+  to { transform: translate(var(--drift), 105vh) rotate(var(--spin)); opacity: .9; }
+}

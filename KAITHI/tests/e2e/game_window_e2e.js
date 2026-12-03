@@ -34,9 +34,11 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
 
   console.log('1. minimise in the lobby');
   const minBtn = a.getByRole('button', { name: /Minimize game/ });
+  await minBtn.waitFor({ timeout: 5000 }).catch(() => {});
   check(await minBtn.isVisible(), 'minimise button in the top bar');
   await minBtn.click();
   const bubble = a.locator('.game-bubble');
+  await bubble.waitFor();                      // after the shrink animation
   check(await bubble.isVisible(), 'round game button appears');
   check(!(await a.locator('#stage').isVisible()), 'game is hidden');
   check(await a.locator('#chat-input').isVisible(), 'the group chat fills the screen, ready to type');
@@ -99,11 +101,14 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   await a.locator('#chat-toggle').click();
   check(await a.locator('#chat').evaluate(n => n.classList.contains('is-open')), 'phone: chat drawer open');
   await a.getByRole('button', { name: /Minimize game/ }).click();
+  await a.locator('.game-bubble').waitFor();
   await a.locator('.game-bubble').click();
   check(await a.locator('#chat').evaluate(n => n.classList.contains('is-open')), 'reopening the game keeps the chat drawer open');
   await a.locator('#chat-toggle').click();
   // a cancelled gesture does not leave the button stuck to the pointer
   await a.getByRole('button', { name: /Minimize game/ }).click();
+  await bubble.waitFor();
+  await a.waitForTimeout(350);                 // let the pop-in finish before measuring
   const top0 = (await bubble.boundingBox()).y;
   await bubble.dispatchEvent('pointerdown', { pointerId: 7, clientY: top0 + 30, isPrimary: true, button: 0 });
   await bubble.dispatchEvent('pointercancel', { pointerId: 7 });

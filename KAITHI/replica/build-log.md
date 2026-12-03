@@ -179,3 +179,20 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - Specs: `replica/design/components.md`. Test: `tests/e2e/game_window_e2e.js` (22 checks, phone + desktop, keyboard).
 - Review fixes: button says "Results" during the pause between rounds (no stale Kallan-Police name), "Closed" on an
   abandoned room; the phone chat drawer comes back as it was; a cancelled touch/mouse gesture ends the drag.
+
+## Motion and polish across all game windows (2026-12-03)
+
+- `Motion` in `assets/app.js`:
+  - The stage is rebuilt on every update. Elements with `data-flip` (cards, pawns) fly from their old place to their new one; new ones pop in.
+  - A screen change fades the stage in with a stagger, and the turn banner pops when it becomes your turn.
+- Ludo pawns hop square by square along their path. A captured pawn flies back to its yard after the hop lands.
+- The die has real pips and tumbles on each new throw, the first throw included.
+- Minimising the game shrinks it into the round button, which pops in and pulses on your turn.
+- New chat lines slide in. Toasts rise. Buttons press and lift. Squares you can move to breathe. Whoever is talking in voice gets a ripple. The winner's phone gets confetti.
+- Tokens: `--t-fast/med/slow`, `--ease`. Everything is off under reduced motion.
+- `CLAUDE.md` holds the design-system rules (tokens, components, motion, styling, assets, checklist).
+- `ASSET_VERSION` is 22.
+- Tests:
+  - `tests/e2e/motion_e2e.js` 8/8.
+  - game_window 22/22. Its checks now wait for the shrink animation.
+  - ludo 15/15, voice 21/21.

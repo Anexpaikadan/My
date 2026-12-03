@@ -1,0 +1,198 @@
+# KAITHI design system and code rules
+
+KAITHI is a PWA of Kerala chat-room games: Kallan–Police, Rummy, Kazhutha, Thaayam and Ludo. It has rooms, chat and voice.
+It runs on plain PHP 8 and MySQL/MariaDB, with vanilla JS and one CSS file. **There is no framework, bundler or build step.**
+Use this file when you turn a Figma frame (or any design) into code, and whenever you touch the UI.
+
+---
+
+## 1. Project structure
+
+```
+index.php, room.php, join.php, app.php    pages (PHP renders the shell, JS renders the game)
+admin.php, admin_upload.php, download.php  owner / developer pages
+api.php                                    every JSON action (?action=...), needs header X-KG: 1
+sw.php, manifest.webmanifest, offline.html PWA: service worker, install, offline page
+lib/
+  layout.php       page_head(), page_foot(), tab_bar(), tab_icon(), ASSET_VERSION, QR_LIB
+  strings.php      every UI string, English + Malayalam (one key, two languages)
+  i18n.php         t(), language choice
+  room.php         rooms, seats, game_meta(), game_settings(), poll()
+  games.php        shared game engine: gs_* helpers (rounds, turns, timers, idempotent moves)
+  <game>_rules.php pure rules, no DB (testable): rummy, kazhutha, thaayam, ludo
+  <game>.php       game flow and view on top of the rules: kp, rummy, kazhutha, thaayam, ludo
+  view.php         picks the per-game view for poll()
+  voice.php        WebRTC signalling (offer/answer relay through poll)
+  push.php, notify.php, auth.php, db.php, ratelimit.php, util.php
+assets/
+  style.css        THE stylesheet: tokens in :root + all components
+  app.js           room/game client: el(), T()/TN(), api(), render<Game>(), Motion, makeVoice()
+  shell.js         menu pages: tabs, sheet(), toast(), install, push
+  admin.js         admin page
+  icons/*.png      app icons (made by tools/make_icons.php)
+  og.png           link preview image (tools/make_og.php)
+  sounds/          optional sound files + sounds.json (default sounds are made by Web Audio)
+migrations/NNN_*.sql   schema changes; schema.sql is always the full current schema
+tests/             PHP rules tests, Python API tests, tests/e2e/*.js Playwright tests
+replica/           recon, feature matrix, build log, design/components.md, screenshots
+tools/             CLI helpers: keys, icons, og image, developer account
+```
+
+Each feature follows this pattern: `lib/<game>_rules.php` holds the pure rules, `lib/<game>.php` holds the flow, the action, the tick and the view, `api.php` maps the action, `renderX(v)` in `assets/app.js` draws it, the `.x-*` CSS goes in `style.css`, the strings go in `lib/strings.php`, and a migration is added if the schema changes.
+
+---
+
+## 2. Frameworks and build
+
+| concern | what we use |
+| --- | --- |
+| UI | vanilla JS DOM, built with `el()`. No React, Vue or JSX. |
+| styling | one global `assets/style.css`, CSS custom properties. No Tailwind, Sass or CSS-in-JS. |
+| build | none. Files are served as they are. |
+| cache busting | `ASSET_VERSION` in `lib/layout.php` is added to CSS/JS URLs and names the SW cache. **Bump it on every CSS or JS change.** |
+| page transitions | `@view-transition { navigation: auto; }` |
+| animation | CSS keyframes and the Web Animations API (`el.animate`). No animation library. |
+| third-party JS | only the QR generator from cdnjs (`QR_LIB`), loaded on the pages that need it |
+
+---
+
+## 3. Design tokens (`assets/style.css`, `:root` blocks)
+
+Tokens are CSS custom properties. Several `:root` blocks sit next to the component they serve. **Never hard-code a hex value in a component.** Add a token instead, or reuse one.
+
+### Colour roles (dark "night street" theme; `color-scheme: dark`)
+```css
+--bg #0a0e18  --surface #121a2a  --surface-2 #1a2438  --line #2a3550
+--ink #ece6d6 (text)   --ink-2 #a3acbf (muted text)
+--brand #f2a53a (amber, primary action)  --brand-ink #1a1206 (text on brand)  --brand-soft
+--accent #d9a42b (kasavu gold)  --accent-soft
+--siren-red #ff4d57  --siren-blue #3d7bff
+--danger #c42f37 + --danger-ink #fff (buttons)   --danger-text #ff8a8f (red text on dark)
+--good #34c27a  --good-soft  --bad-soft
+--wa #187a42 + --wa-ink (WhatsApp share)
+--role-raja/-manthri/-police/-kallan (+ -ink)   Kallan–Police chits
+--card-face/-ink/-red/-sel/-new, --card-w/-h(-sm)  playing cards (sizes change at breakpoints)
+--p0 amber, --p1 blue, --p2 green, --p3 pink         one colour per pawn side (Thaayam, Ludo)
+--th-cell, --th-inner, --ld-sq, --ld-board, --ld-line board surfaces
+--bubble, --bubble-bg, --bubble-ring, --bubble-mine(-ink), --bubble-urgent(-ink)  minimised game button
+```
+Contrast: body text is at least 4.5:1 and large text and focus rings at least 3:1. The pairs are checked in `replica/design/components.md`. Colour must never be the only signal: Ludo yards also carry a shape (`LD_SHAPES`), and turns also show a label.
+
+### Type
+```css
+--font: system-ui, ..., "Noto Sans Malayalam", "Nirmala UI", ...;   /* Malayalam must render */
+--fs-sm .85rem  --fs-md 1rem  --fs-lg 1.25rem  --fs-xl 1.6rem
+```
+Numbers that tick, such as timers and scores, use `font-variant-numeric: tabular-nums`.
+
+### Space, shape, layout
+```css
+--s1 4px  --s2 8px  --s3 12px  --s4 16px  --s5 24px  --s6 32px      /* 4-px scale */
+--radius 16px  --radius-sm 10px  --radius-pill 999px
+--shadow   --focus: 0 0 0 3px var(--brand)
+--tap 44px            /* minimum touch target */
+--max-narrow 520px  --max-wide 1100px  --chat-h 62vh  --chat-bar 52px  --tabbar-h 64px
+--topbar-h, --voice-h  (set by JS with a ResizeObserver)
+```
+
+### Motion
+```css
+--t-fast 120ms (press)   --t-med 240ms (pop, slide)   --t-slow 420ms (fly)
+--ease: cubic-bezier(.2, .8, .2, 1)          /* JS mirror: const EASE in app.js */
+```
+
+---
+
+## 4. Components
+
+Components are **JS builder functions that return DOM nodes**, plus a CSS block with a prefix. There is no Storybook. The living reference is `replica/design/components.md` together with the screenshots in `replica/clone-screens/`.
+
+### The DOM builder (`assets/app.js`, `assets/shell.js`)
+```js
+el('button', { class: 'btn btn-primary', type: 'button', 'aria-label': T('ld.roll'), onclick: roll },
+   dieEl(r.roll), T('ld.roll'));
+// props: class, text, on<event>, any attribute; null/false props and kids are skipped
+```
+
+### Building blocks
+| component | where | notes |
+| --- | --- | --- |
+| buttons | `.btn` + `.btn-primary / -gold / -siren / -wa / -ghost / -danger`, `.btn-sm`, `.icon-btn` | 44px minimum height; press scales to .97; hover lifts (pointer devices only) |
+| card container | `.card` | surface, radius, shadow |
+| choice chips | `.choice` > `.choice-body` | game and option pickers on index.php |
+| playing card | `cardEl(c, wild, {small, selected, fresh, onclick, selectable})` | carries `data-flip="c<card>"` so it flies between hand and pile |
+| die | `dieEl(n)` and `setPips(d, n)` → `.die.die-pips` | `rollIfNew(v)` tumbles it once per new throw |
+| pawn | `.th-dot.th-p<side>` with `data-flip="p<seat>-<i>"` | Ludo adds a shape glyph |
+| board | `.th-*` (Thaayam 5×5), `.ld-board` 15×15 grid, squares carry `data-k="r,c"` | `.ld-can` / `.th-target` show where you can move |
+| opponents strip | `.opp`, `.opp-turn` | the player whose turn it is lifts and glows |
+| turn banner | `.banner-act` | pops when it becomes your turn |
+| chat | `.msg`, `.msg-me`, `.msg-in` (slide in) | |
+| voice bar | `makeVoice({...})` → `#voice.voice`, `.vchip`, `.is-speaking` ripple | private rooms only |
+| game window / bubble | `#stage` + `#min-btn`; `.game-bubble` (`.is-mine`, `.is-urgent`), `.gb-icon`, `.gb-secs`, `.gb-label`; `body.game-min` | the bubble is draggable, stays on the left edge, and counts down |
+| toast | `toast(text)` | `.toast` rises in |
+| sheet (modal) | `sheet({icon, title, text, body, actions})` in shell.js | |
+| confetti | `confetti()` | only on the winner's phone |
+| tab bar | `tab_bar($active)` + `tab_icon($name)` (PHP) | menu pages only, never inside a game |
+
+### Per-game renderers
+`renderLobby`, `renderKP`, `renderRummy`, `renderRummyResult`, `renderKazhutha`, `renderThaayam`, `renderLudo`, `renderFinal`, `renderGone`. `render(v)` rebuilds `#stage` from the polled view `v` every time `v.version` changes:
+```js
+function render(v) {
+  const before = Motion.snapshot();   // rects of every [data-flip]
+  ... stage.replaceChildren(RENDER[game](v)) ...
+  Motion.after(v, before);            // FLIP, pop-in, ludo hop, screen fade, banner pop
+  rollIfNew(v);
+}
+```
+
+---
+
+## 5. Animation rules
+
+1. **Rebuild, then animate the difference.** The stage is recreated on every update. To make something move, give it a stable `data-flip` key (unique per stage). `Motion` flies it from its old rect to its new one, and pops in new keys.
+2. A screen change (status, round number, or scored phase) staggers the stage children in (320ms, 45ms apart).
+3. A Ludo move hops square by square (`ludoHop` and `hopAlong`, 110ms per square). A captured pawn waits until the hop lands.
+4. Use the duration tokens: CSS uses `var(--t-*)` and `var(--ease)`, JS uses `EASE`. Keep everything under 500ms except loops and confetti.
+5. **Reduced motion is mandatory.** In JS, check `calm.matches` and skip. In CSS, put looping or decorative animation inside `@media (prefers-reduced-motion: no-preference)`. The game must play the same with motion off.
+6. Animate only `transform` and `opacity` (and `box-shadow` for glows). Don't animate layout properties.
+7. Tests must not depend on animation timing. Wait for the end state (for example `locator.waitFor()`), not for a fixed delay.
+
+---
+
+## 6. Styling approach
+
+- **One global stylesheet**, organised in sections with banner comments (`/* ---- Ludo */`). New features add a section at the end, with their own `:root` tokens at the top of it.
+- **Class prefixes** per area: `pc-` (playing card), `th-` (Thaayam), `ld-` (Ludo), `kz-` (Kazhutha), `opp-`, `msg-`, `vchip-` / `voice` (voice), `gb-` / `game-bubble` (minimised game). States use `.is-*` (`is-sel`, `is-mine`, `is-speaking`). Modifiers use `-suffix` (`btn-primary`).
+- **Mobile-first.** Design for 390px first. Breakpoints: `max-width 420/480px` (small phones), `min-width 420/560/600/720/900px` (bigger screens). Board sizes use `clamp()` and `vw`.
+- Touch: every control is at least `var(--tap)`, `touch-action: manipulation`, and has no tap highlight.
+- Focus: use `:focus-visible { box-shadow: var(--focus) }`. Never remove focus without replacing it.
+- Prefer `color-mix(in srgb, var(--c) 30%, var(--ld-board))` for tints derived from a token.
+
+---
+
+## 7. Assets and icons
+
+- **No icon font and no SVG sprite.** Games and actions use **emoji** (`GAME_ICON` in app.js: 🕵️ 🃏 🫏 🎲 🏁). The tab bar uses inline SVG from `tab_icon()` in `lib/layout.php`: 24×24, stroke `currentColor`, width 2, with `aria-hidden`. Add new icons there in the same style, or take them from an open set (Lucide or Tabler, MIT).
+- If an emoji or icon carries meaning, its button gets an `aria-label` without the emoji.
+- App icons and the OG image are **generated** by `php tools/make_icons.php` and `php tools/make_og.php`. Don't hand-edit the PNGs.
+- Sounds are made by Web Audio at runtime. To swap a sound, drop a licensed file into `assets/sounds/` and list it in `sounds.json` (see that folder's README.txt).
+- There is no CDN for our own files. Hostinger serves them directly, and the service worker caches them by `ASSET_VERSION`.
+- **Clean-room rule:** never copy another app's name, logo, board art, pawns, dice, sounds or coins (Ludo King included). Rebuild the mechanics and draw your own art.
+
+---
+
+## 8. From a Figma design to code: checklist
+
+1. Map every colour, size, radius and shadow in the frame to an existing token. Add a token only when no role fits, then check its contrast.
+2. Build the piece as a `renderX` / `xEl()` function with `el()`, give its CSS block a prefix, and use `.is-*` for states.
+3. Put every visible string in `lib/strings.php`, **in both English and Malayalam**, and use `T('key', {params})` or `TN()` for strings that contain nodes. Malayalam drafts need a native speaker's review before release.
+4. Give anything that moves between updates a `data-flip` key. Wrap decorative animation in reduced-motion guards.
+5. Check it at 390px and at 1440px. Tap targets must be at least 44px, and focus must be visible.
+6. Bump `ASSET_VERSION`.
+7. Run the tests (they need the dev server on :8080 and the DB):
+   ```bash
+   php tests/ludo_rules_test.php                          # and the other *_rules_test.php
+   rm -rf /tmp/kg_rl; python3 tests/ludo_api_test.py      # clear the rate limit between suites
+   NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # game_window, ludo, voice, motion
+   ```
+8. Never commit `config.php` or `.dev-admin.txt`.

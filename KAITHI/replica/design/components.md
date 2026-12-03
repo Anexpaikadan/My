@@ -33,3 +33,17 @@ Tokens live in `assets/style.css` (`:root`). New tokens: `--bubble`, `--bubble-b
   urgent text #ffffff on #c42f37       5.51:1  pass (4.5)
   ring #d9a42b vs page #0a0e18         8.54:1  pass (3, non-text)
   urgent fill #c42f37 vs chat #121a2a  3.16:1  pass (3, non-text)
+
+## Motion
+| what | how | time |
+| --- | --- | --- |
+| card or pawn moves | FLIP on `data-flip` keys (`Motion.after`) | 420ms `--ease` |
+| new element | scale .6 → 1 with a fade | 240ms |
+| new screen (status, round, scored) | stage children rise in, staggered 45ms | 320ms |
+| Ludo move | hop along the path cells (`data-k`) | 110ms per square |
+| die throw | tumble through faces, then the result | 480ms |
+| minimise | stage shrinks toward the left, then the bubble pops in | 200 + 280ms |
+| your turn | the banner pops and the bubble pulses | 380ms, loop 1.1s |
+| chat, toast | slide or rise in | `--t-med` |
+| win | confetti, winner's phone only | ~2s |
+All of it is skipped under `prefers-reduced-motion: reduce`.

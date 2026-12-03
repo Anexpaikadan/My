@@ -896,6 +896,7 @@
         const best = [...v.players].filter(p => !p.left)
           .sort((a, b) => (rummy ? a.score - b.score : b.score - a.score))[0];
         Sound.play(best && best.seat === me ? 'win' : 'lose');
+        if (best && best.seat === me) confetti();
         return;
       }
       if (prev && prev.room.status === 'waiting' && v.room.status === 'playing') { Sound.play('start'); buzz(80); return; }
@@ -913,6 +914,7 @@
         if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
           const lost = kz ? r.donkey === me : r.winner !== me;
           Sound.play(lost ? 'lose' : 'win');
+          if (!lost && !kz) confetti();
           return;
         }
         const myTurn = r.phase === 'turns' && r.turn_seat === me && (kz || r.stage === 'roll');
@@ -925,6 +927,7 @@
       } else {
         if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
           Sound.play(r.result && r.result.winner_seat === me ? 'win' : 'lose');
+          if (r.result && r.result.winner_seat === me) confetti();
           return;
         }
         const myTurn = r.phase === 'turns' && r.turn_seat === me && !r.my_out;
@@ -987,10 +990,19 @@
     let chatWasOpen = false;   // phone chat drawer state before minimising, restored when the game opens again
     function setMin(m, quiet) {
       if (m && !minimized) chatWasOpen = chat.classList.contains('is-open');
+      const was = minimized;
       minimized = m;
       try { sessionStorage.setItem(minKey, m ? '1' : '0'); } catch { /* private mode */ }
-      document.body.classList.toggle('game-min', m);
-      bubble.hidden = !m;
+      // the game window shrinks into the round button, and grows back out of it
+      const animate = !quiet && was !== m && stage.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const toBubble = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate(-42%, 6%) scale(.25)', borderRadius: '50%' }];
+      const apply = () => {
+        document.body.classList.toggle('game-min', minimized);
+        bubble.hidden = !minimized;
+        if (animate && !minimized) stage.animate([...toBubble].reverse(), { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      };
+      if (animate && m) stage.animate(toBubble, { duration: 200, easing: 'ease-in' }).finished.then(apply, apply);
+      else apply();
       minBtn.setAttribute('aria-label', T(m ? 'gw.open' : 'gw.minimize'));
       minBtn.title = T(m ? 'gw.open' : 'gw.minimize');
       minBtn.textContent = m ? '▢' : '▁';
@@ -1138,14 +1150,14 @@
       for (const m of list) {
         if (m.kind === 'system') {
           const text = systemText(m.body);
-          msgs.append(el('li', { class: 'msg msg-sys' }, text));
+          msgs.append(el('li', { class: 'msg msg-sys' + (S.since > 0 ? ' msg-in' : '') }, text));
           preview = text;
         } else {
           const t = new Date(m.at);
           const time = isNaN(t) ? '' : t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           const who = m.mine ? T('chat.you') : (m.name || T('chat.someone'));
           const body = m.kind === 'emoji' && m.body.startsWith('qc.') ? T(m.body) : m.body;
-          msgs.append(el('li', { class: 'msg' + (m.mine ? ' msg-me' : '') },
+          msgs.append(el('li', { class: 'msg' + (m.mine ? ' msg-me' : '') + (S.since > 0 ? ' msg-in' : '') },
             el('span', { class: 'msg-who', text: who }),
             el('span', { class: 'msg-body', text: body }),
             el('time', { class: 'msg-time', text: time })));
@@ -1207,7 +1219,141 @@
     const UNIT_KEY = { rummy: 'room.deal_of', thaayam: 'room.game_of', ludo: 'room.game_of' };
     const RENDER = {};
 
+    // ---- motion: the stage is rebuilt on every update, so animations come from comparing before and after.
+    // Elements with data-flip="key" (pawns, cards) fly from where they were to where they are now; new ones pop in.
+    // A Ludo pawn hops square by square along its path. Screens fade in when the phase changes.
+    // Nothing moves when the phone asks for reduced motion.
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+    const Motion = {
+      before: null, prev: null, screen: '',
+      snapshot() {
+        const m = new Map();
+        if (calm.matches || !stage.animate) return m;
+        stage.querySelectorAll('[data-flip]').forEach(n => { if (!m.has(n.dataset.flip)) m.set(n.dataset.flip, n.getBoundingClientRect()); });
+        return m;
+      },
+      screenKey(v) {
+        const r = v.round;
+        return [v.room.status, r ? r.no : '', r && (r.phase === 'scored' || v.room.game === 'kallan_police') ? r.phase : ''].join('|');
+      },
+      after(v, before) {
+        const prev = this.prev;
+        this.prev = v;
+        const key = this.screenKey(v);
+        const newScreen = key !== this.screen;
+        this.screen = key;
+        if (calm.matches || !stage.animate) return;
+        if (newScreen) {
+          [...stage.children].forEach((n, i) => n.animate(
+            [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 320, delay: Math.min(i, 6) * 45, easing: EASE, fill: 'backwards' }));
+          return;
+        }
+        const hop = this.ludoHop(prev, v);
+        stage.querySelectorAll('[data-flip]').forEach(n => {
+          if (hop && n.dataset.flip === hop.key) { this.hopAlong(n, hop.cells); return; }
+          const a = before.get(n.dataset.flip);
+          const b = n.getBoundingClientRect();
+          if (!a) {
+            n.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+            return;
+          }
+          const dx = a.left - b.left;
+          const dy = a.top - b.top;
+          if (Math.abs(dx) + Math.abs(dy) < 1) return;
+          // a pawn sent home waits for the hop that captured it
+          const delay = hop && n.dataset.flip.startsWith('p') ? hop.cells.length * 110 : 0;
+          n.style.zIndex = 6;
+          n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+            { duration: 420, delay, easing: EASE, fill: 'backwards' }).finished.then(() => { n.style.zIndex = ''; }, () => {});
+        });
+        // your turn: the banner pops
+        const mine = r => r && r.phase === 'turns' && r.turn_seat === v.me.seat;
+        if (v.round && mine(v.round) && !(prev && prev.round && mine(prev.round) && prev.round.stage === v.round.stage)) {
+          stage.querySelector('.banner-act')?.animate(
+            [{ transform: 'scale(.94)', opacity: .4 }, { transform: 'scale(1.02)', opacity: 1, offset: .6 }, { transform: 'none' }],
+            { duration: 380, easing: EASE });
+        }
+      },
+      /** The Ludo pawn that just moved along the track: the squares it passed, in order. */
+      ludoHop(prev, v) {
+        if (v.room.game !== 'ludo' || !prev || !prev.round || !v.round) return null;
+        const l = v.round.last;
+        if (!l || l.pawn == null || l.from == null || l.from < 0 || JSON.stringify(l) === JSON.stringify(prev.round.last)) return null;
+        const side = (v.round.sides.find(s => s.seat === l.seat) || {}).side;
+        if (side == null) return null;
+        const cells = [];
+        for (let pos = l.from + 1; pos <= Math.min(l.to, 55); pos++) {
+          const rc = pos <= 50 ? ldCwN(LD_TRACK[pos], side) : ldCwN([7, pos - 50], side);
+          const cell = stage.querySelector(`[data-k="${rc.join(',')}"]`);
+          if (cell) cells.push(cell);
+        }
+        return cells.length ? { key: `p${l.seat}-${l.pawn}`, cells } : null;
+      },
+      hopAlong(n, cells) {
+        const end = n.getBoundingClientRect();
+        const frames = cells.map((c, i) => {
+          const b = c.getBoundingClientRect();
+          const dx = b.left + b.width / 2 - (end.left + end.width / 2);
+          const dy = b.top + b.height / 2 - (end.top + end.height / 2);
+          return [{ transform: `translate(${dx}px, ${dy}px) scale(1)`, offset: i / cells.length },
+                  { transform: `translate(${dx}px, ${dy - 6}px) scale(1.25)`, offset: (i + .5) / cells.length }];
+        }).flat();
+        frames.push({ transform: 'none', offset: 1 });
+        n.style.zIndex = 6;
+        n.animate(frames, { duration: Math.max(260, cells.length * 110), easing: 'linear' })
+          .finished.then(() => { n.style.zIndex = ''; }, () => {});
+      },
+    };
+
+    /** A die with real pips. Rolls (tumbles through faces) when $roll is new. */
+    const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+    function dieEl(n) {
+      const d = el('div', { class: 'die die-pips', role: 'img', 'aria-label': n ? String(n) : '–' });
+      setPips(d, n);
+      return d;
+    }
+    function setPips(d, n) {
+      d.replaceChildren(...(n ? [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => el('span', { class: 'pip' + (PIPS[n].includes(i) ? ' on' : '') }))
+        : [el('span', { class: 'die-blank', text: '–' })]));
+    }
+    let lastRollKey = null;
+    function rollIfNew(v) {
+      const r = v.round;
+      if (!r || r.stage == null) return;                       // games without a die
+      const thrown = r.last && r.last.roll != null;
+      const key = thrown ? JSON.stringify([r.id, r.last.seat, r.last.roll, r.last.pawn, r.last.from, r.last.to, r.stage, r.turn_seat]) : 'none:' + r.id;
+      const fresh = thrown && lastRollKey !== null && key !== lastRollKey;
+      lastRollKey = key;
+      const d = stage.querySelector('.die-pips');
+      if (!fresh || !d || calm.matches || !d.animate) return;
+      const final = r.roll ?? r.last.roll;
+      let k = 0;
+      const t = setInterval(() => {
+        setPips(d, k < 5 ? 1 + Math.floor(Math.random() * 6) : final);
+        if (++k > 5) clearInterval(t);
+      }, 70);
+      d.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(200deg) scale(1.15)', offset: .5 }, { transform: 'rotate(360deg) scale(1)' }],
+        { duration: 480, easing: EASE });
+    }
+
+    /** A short burst of confetti for the winner's phone. */
+    function confetti() {
+      if (calm.matches) return;
+      const box = el('div', { class: 'confetti', 'aria-hidden': 'true' });
+      const colours = ['var(--brand)', 'var(--accent)', 'var(--siren-red)', 'var(--siren-blue)', 'var(--good)'];
+      for (let i = 0; i < 46; i++) {
+        box.append(el('i', { style: `left:${Math.random() * 100}%; background:${colours[i % 5]}; `
+          + `animation-delay:${(Math.random() * .4).toFixed(2)}s; animation-duration:${(1.6 + Math.random() * 1.2).toFixed(2)}s; `
+          + `--drift:${Math.round(Math.random() * 160 - 80)}px; --spin:${Math.round(Math.random() * 720 - 360)}deg` }));
+      }
+      document.body.append(box);
+      setTimeout(() => box.remove(), 3400);
+    }
+
     function render() {
+      const before = Motion.snapshot();
       const v = S.view;
       const gameName = T('game.' + v.room.game);
       $('#game-name').textContent = gameName;
@@ -1221,6 +1367,8 @@
       else if (v.room.status === 'playing') RENDER[v.room.game](v);
       else if (v.room.status === 'finished') renderFinal(v);
       else renderGone(T('room.closed'));
+      Motion.after(v, before);
+      rollIfNew(v);
     }
 
     function renderGone(text) {
@@ -1387,7 +1535,7 @@
       const cls = 'pc' + (red ? ' pc-red' : '') + (printed ? ' pc-joker' : '') + (o.small ? ' pc-sm' : '')
         + (o.selected ? ' is-sel' : '') + (o.fresh ? ' is-new' : '');
       return el(o.onclick ? 'button' : 'div', {
-        class: cls, type: o.onclick ? 'button' : null, title: label, 'aria-label': label,
+        class: cls, type: o.onclick ? 'button' : null, title: label, 'aria-label': label, 'data-flip': o.small ? null : 'c' + c,
         'aria-pressed': o.selectable ? String(!!o.selected) : null, onclick: o.onclick,
       },
       el('span', { class: 'pc-rank', 'aria-hidden': 'true', text: printed ? '★' : rankLabel(c[0]) }),
@@ -1704,7 +1852,7 @@
       // dice
       const shownRoll = r.roll ?? (r.last ? r.last.roll : null);
       const dice = el('section', { class: 'card th-dice' },
-        el('div', { class: 'die', role: 'img', 'aria-label': shownRoll ? String(shownRoll) : '–', text: shownRoll ?? '–' }),
+        dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
           class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('th_roll', {}, e.currentTarget),
         }, '🎲 ' + T('th.throw')));
@@ -1729,7 +1877,7 @@
           const cls = 'th-cell' + (TH_SAFE.includes(key) ? ' th-safe' : '') + (inner ? ' th-inner' : '')
             + (key === '2,2' ? ' th-centre' : '') + (targets.has(key) ? ' th-target' : '') + (movable.has(key) ? ' th-can' : '');
           const dots = el('span', { class: 'th-dots' }, here.map(pw =>
-            el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, title: T('th.pawn', { name: nameOf(pw.seat) }) })));
+            el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }) })));
           const label = T('th.cell', { r: row + 1, c: col + 1 });
           board.append(movable.has(key)
             ? el('button', { class: cls, type: 'button', role: 'gridcell', 'aria-label': `${label}: ${T('th.move_here')}`,
@@ -1818,7 +1966,7 @@
       // dice
       const shownRoll = r.roll ?? (r.last ? r.last.roll : null);
       const dice = (el('section', { class: 'card th-dice ld-dice' },
-        el('div', { class: 'die', role: 'img', 'aria-label': shownRoll ? String(shownRoll) : '–', text: shownRoll ?? '–' }),
+        dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
           class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('ld_roll', {}, e.currentTarget),
         }, '🎲 ' + T('th.throw'))));
@@ -1882,13 +2030,13 @@
         const can = movable.has(k);
         const cls = c.cls + (targets.has(k) ? ' ld-target' : '') + (can ? ' ld-can' : '');
         const dots = here.length ? el('span', { class: 'ld-dots' + (here.length > 1 ? ' ld-many' : '') }, here.map(pw =>
-          el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, title: T('th.pawn', { name: nameOf(pw.seat) }), text: LD_SHAPES[sideOf[pw.seat]] }))) : null;
+          el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }), text: LD_SHAPES[sideOf[pw.seat]] }))) : null;
         if (c.cls === 'ld-slot' && !here.length) continue;
         board.append(can
-          ? el('button', { class: cls, type: 'button', style: at(c.rc),
+          ? el('button', { class: cls, type: 'button', style: at(c.rc), 'data-k': c.rc.join(','),
               'aria-label': here.some(pw => pw.pos === -1) ? T('ld.out') : T('th.move_here'),
               onclick: (e) => act('ld_move', { pawn: movable.get(k) }, e.currentTarget) }, dots)
-          : el('div', { class: cls, style: at(c.rc) }, dots));
+          : el('div', { class: cls, style: at(c.rc), 'data-k': c.rc.join(',') }, dots));
       }
       // the board first, so it is on screen on a phone; then the die, then the players
       stage.append(el('section', { class: 'card th-wrap ld-wrap' }, board), dice, opps,
