@@ -703,3 +703,49 @@ button.vchip { cursor: pointer; }
   .vleave-text { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .vchip-av { transition: none; } }
+
+/* ---------------------------------------------------------------- Ludo */
+:root {
+  --ld-sq: #e9e3d2;          /* track squares: warm paper, so pawns stand out */
+  --ld-line: #0a0e18;
+  --ld-board: #0f1626;
+}
+.ld-board {
+  display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); gap: 1px;
+  width: min(100%, 480px); aspect-ratio: 1; padding: 4px;
+  background: var(--ld-board); border: 2px solid var(--accent); border-radius: var(--radius-sm);
+}
+.ld-sq, .ld-slot {
+  position: relative; display: grid; place-items: center; min-width: 0; min-height: 0;
+  border: 0; padding: 0; font: inherit; color: inherit; border-radius: 2px;
+}
+.ld-sq { background: var(--ld-sq); }
+.ld-c0 { --c: var(--p0); } .ld-c1 { --c: var(--p1); } .ld-c2 { --c: var(--p2); } .ld-c3 { --c: var(--p3); }
+.ld-lane, .ld-start { background: var(--c); }
+.ld-star::before { content: "★"; position: absolute; color: #8a7a52; font-size: clamp(.5rem, 2.4vw, .9rem); }
+.ld-yard {
+  position: relative; display: grid; place-items: center; border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 30%, var(--ld-board));
+  box-shadow: inset 0 0 0 3px var(--c);
+}
+.ld-yard::after {   /* the inner nest where pawns wait */
+  content: ""; position: absolute; inset: 14%; border-radius: 6px; background: var(--ld-board); opacity: .85;
+}
+.ld-yard.ld-empty { background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
+.ld-yard.ld-turn { box-shadow: inset 0 0 0 3px var(--c), 0 0 18px color-mix(in srgb, var(--c) 70%, transparent); }
+.ld-yard-mark { position: relative; z-index: 1; color: var(--c); font-size: clamp(1rem, 6vw, 2rem); opacity: .5; }
+.ld-slot { z-index: 2; background: transparent; }
+.ld-centre { display: grid; place-items: center; border-radius: 2px; }
+.ld-home { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.ld-dots { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; }
+.ld-board .th-dot { width: clamp(12px, 4.4vw, 22px); height: clamp(12px, 4.4vw, 22px); font-size: clamp(.4rem, 1.6vw, .7rem); }
+.ld-many .th-dot { width: clamp(8px, 2.6vw, 14px); height: clamp(8px, 2.6vw, 14px); font-size: 0; border-width: 1px; }
+.ld-target { box-shadow: inset 0 0 0 2px var(--brand); }
+.ld-can { cursor: pointer; box-shadow: 0 0 0 2px var(--brand), 0 0 12px rgba(242, 165, 58, .8); z-index: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .ld-can .th-dot { animation: ld-bob 0.9s ease-in-out infinite alternate; }
+}
+@keyframes ld-bob { to { transform: translateY(-2px) scale(1.08); } }
+.ld-wrap { padding: var(--s2); }
+.ld-dice { padding: var(--s3); }
+.ld-dice .die { width: 52px; height: 52px; font-size: 1.6rem; }

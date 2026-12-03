@@ -15,6 +15,8 @@ require __DIR__ . '/kazhutha_rules.php';
 require __DIR__ . '/kazhutha.php';
 require __DIR__ . '/thaayam_rules.php';
 require __DIR__ . '/thaayam.php';
+require __DIR__ . '/ludo_rules.php';
+require __DIR__ . '/ludo.php';
 require __DIR__ . '/view.php';
 require __DIR__ . '/push.php';
 require __DIR__ . '/notify.php';

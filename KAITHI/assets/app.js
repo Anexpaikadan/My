@@ -379,8 +379,11 @@
           rummy: [fd.get('rm_players'), fd.get('rm_deals')],
           kazhutha: [fd.get('kz_players'), fd.get('kz_rounds')],
           thaayam: [fd.get('th_players'), fd.get('th_games')],
+          ludo: [fd.get('ld_players'), fd.get('ld_games')],
         }[game];
-        const j = await api('room_create', { body: { game, max_players: Number(opts[0]), rounds: Number(opts[1]) } });
+        const body = { game, max_players: Number(opts[0]), rounds: Number(opts[1]) };
+        if (game === 'ludo') body.pawns = Number(fd.get('ld_pawns'));
+        const j = await api('room_create', { body });
         store.set('kg_last_room', j.code);
         location.href = 'room.php?r=' + j.code;
       } catch (ex) {
@@ -899,7 +902,7 @@
           buzz(120);
         }
         if (r.phase === 'scored' && pr && pr.phase === 'guess') Sound.play(r.guess && r.guess.correct ? 'caught' : 'bad');
-      } else if (v.room.game === 'kazhutha' || v.room.game === 'thaayam') {
+      } else if (v.room.game === 'kazhutha' || v.room.game === 'thaayam' || v.room.game === 'ludo') {
         const kz = v.room.game === 'kazhutha';
         if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
           const lost = kz ? r.donkey === me : r.winner !== me;
@@ -935,6 +938,7 @@
       const r = v && v.round;
       if (!r || v.room.status !== 'playing') return false;
       if (v.room.game === 'rummy') return r.phase === 'turns' && r.turn_seat === v.me.seat && !r.my_out;
+      if (v.room.game === 'ludo') return r.phase === 'turns' && r.turn_seat === v.me.seat;
       return r.phase === 'guess' && r.police_seat === v.me.seat;
     }
     setInterval(() => {
@@ -1083,10 +1087,10 @@
     function roundsLabel(room) {
       const n = room.rounds_total;
       if (room.game === 'rummy') return n === 1 ? T('deals.one') : T('deals.n', { n });
-      if (room.game === 'thaayam') return n === 1 ? T('games.one') : T('games.n', { n });
+      if (room.game === 'thaayam' || room.game === 'ludo') return n === 1 ? T('games.one') : T('games.n', { n });
       return T('rounds.n', { n });
     }
-    const UNIT_KEY = { rummy: 'room.deal_of', thaayam: 'room.game_of' };
+    const UNIT_KEY = { rummy: 'room.deal_of', thaayam: 'room.game_of', ludo: 'room.game_of' };
     const RENDER = {};
 
     function render() {
@@ -1627,6 +1631,156 @@
         el('p', { class: 'muted th-legend', text: T('th.legend') })));
     }
 
+    // Ludo board -------------------------------------------------------
+    // The server sends squares as [row, col] on a 15×15 board where side 0's yard is top-left.
+    // We turn the board so your own yard is at the bottom-left.
+    const LD_SHAPES = ['●', '▲', '■', '◆'];   // so colours are never the only clue
+    const ldCcw = ([r, c]) => [14 - c, r];
+    const ldCw = ([r, c]) => [c, 14 - r];
+    const ldCwN = (rc, n) => { for (let i = 0; i < n; i++) rc = ldCw(rc); return rc; };
+    const LD_TRACK = (() => {
+      const t = [];
+      for (let c = 1; c <= 5; c++) t.push([6, c]);
+      for (let r = 5; r >= 0; r--) t.push([r, 6]);
+      t.push([0, 7], [0, 8]);
+      for (let r = 1; r <= 5; r++) t.push([r, 8]);
+      for (let c = 9; c <= 14; c++) t.push([6, c]);
+      t.push([7, 14], [8, 14]);
+      for (let c = 13; c >= 9; c--) t.push([8, c]);
+      for (let r = 9; r <= 14; r++) t.push([r, 8]);
+      t.push([14, 7], [14, 6]);
+      for (let r = 13; r >= 9; r--) t.push([r, 6]);
+      for (let c = 5; c >= 0; c--) t.push([8, c]);
+      t.push([7, 0], [6, 0]);
+      return t;
+    })();
+
+    function renderLudo(v) {
+      const r = v.round;
+      if (!r) { stage.append(el('section', { class: 'card', text: T('rm.dealing') })); return; }
+      const me = v.me.seat;
+      const sideOf = Object.fromEntries(r.sides.map(s => [s.seat, s.side]));
+      const seatOfSide = Object.fromEntries(r.sides.map(s => [s.side, s.seat]));
+      const turns = ((sideOf[me] ?? 0) + 1) % 4;               // quarter turns to bring my yard bottom-left
+      const view = rc => { for (let i = 0; i < turns; i++) rc = ldCcw(rc); return rc; };
+      const key = rc => view(rc).join(',');
+      const at = rc => { const [a, b] = view(rc); return `grid-area: ${a + 1} / ${b + 1}`; };
+      const myTurn = r.phase === 'turns' && r.turn_seat === me;
+      const medal = n => ['🥇', '🥈', '🥉', '4'][n - 1] || String(n);
+
+      // banner
+      let banner;
+      if (r.phase === 'scored') {
+        const last = v.room.current_round >= v.room.rounds_total;
+        banner = el('div', { class: 'banner ' + (r.winner === me ? 'banner-good' : 'banner-bad') },
+          el('strong', { text: T('ld.done', { names: r.places.map((s, i) => `${medal(i + 1)} ${nameOf(s)}`).join('  ') }) }),
+          el('span', {}, TN(last ? 'kp.final_in' : 'kp.next_round', { t: timer() })));
+      } else if (myTurn && r.stage === 'roll') {
+        banner = el('div', { class: 'banner banner-act' }, el('strong', {}, TN('th.your_throw', { t: timer() })),
+          r.last && r.last.seat === me && r.last.roll === 6 && !r.last.three && el('span', { text: T('th.again') }));
+      } else if (myTurn) {
+        banner = el('div', { class: 'banner banner-act' }, el('strong', {}, TN('th.pick', { roll: r.roll, t: timer() })));
+      } else {
+        banner = el('div', { class: 'banner' }, el('span', {}, TN('rm.turn_of', { name: bold(nameOf(r.turn_seat)), t: timer() })),
+          r.last && el('span', { class: 'muted', text: r.last.three ? `${nameOf(r.last.seat)}: ${T('ld.three')}`
+            : T('th.threw', { name: nameOf(r.last.seat), roll: r.last.roll }) }));
+      }
+      if (myTurn && r.last && r.last.three) banner.append(el('span', { text: T('ld.three') }));
+      stage.append(banner);
+
+      // players
+      const opps = el('ul', { class: 'opps', 'aria-label': T('rm.players') });
+      for (const sd of r.sides) {
+        const p = v.players.find(x => x.seat === sd.seat) || { seat: sd.seat, name: '?', score: 0 };
+        opps.append(el('li', { class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
+          el('div', { class: 'player-head' },
+            el('span', { class: `th-dot th-p${sd.side}`, 'aria-hidden': 'true', text: LD_SHAPES[sd.side] }),
+            el('span', { class: 'seat-name', text: p.name }), badges(p)),
+          el('span', { class: 'muted', text: sd.place ? `${medal(sd.place)} ${T('ld.place', { n: sd.place })}`
+            : `${T('ld.home_n', { n: sd.home, t: r.npawns })} · ${T('ld.yard_n', { n: sd.yard })}` }),
+          el('span', { class: 'opp-score', text: '🏆 ' + p.score })));
+      }
+
+      // dice
+      const shownRoll = r.roll ?? (r.last ? r.last.roll : null);
+      const dice = (el('section', { class: 'card th-dice ld-dice' },
+        el('div', { class: 'die', role: 'img', 'aria-label': shownRoll ? String(shownRoll) : '–', text: shownRoll ?? '–' }),
+        myTurn && r.stage === 'roll' && el('button', {
+          class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('ld_roll', {}, e.currentTarget),
+        }, '🎲 ' + T('th.throw'))));
+
+      // what I can move
+      const movable = new Map();   // shown square -> pawn index
+      const targets = new Set();
+      for (const m of r.movable) {
+        const pw = r.pawns.find(x => x.seat === me && x.i === m.i);
+        movable.set(key(pw.rc), m.i);
+        targets.add(key(m.rc));
+      }
+
+      const board = el('div', { class: 'ld-board', role: 'group', 'aria-label': T('ld.board') });
+      // yards
+      for (let side = 0; side < 4; side++) {
+        const a = view(ldCwN([0, 0], side)); const b = view(ldCwN([5, 5], side));
+        const seat = seatOfSide[side];
+        board.append(el('div', {
+          class: `ld-yard ld-c${side}` + (seat == null ? ' ld-empty' : '') + (seat === r.turn_seat ? ' ld-turn' : ''),
+          style: `grid-area: ${Math.min(a[0], b[0]) + 1} / ${Math.min(a[1], b[1]) + 1} / span 6 / span 6`,
+          'aria-label': seat == null ? null : `${T('ld.yard')}: ${nameOf(seat)}`,
+        }, el('span', { class: 'ld-yard-mark', 'aria-hidden': 'true', text: seat == null ? '' : LD_SHAPES[side] })));
+      }
+      // centre: each colour's triangle points at its own lane
+      const seg = { top: 'var(--th-cell)', right: 'var(--th-cell)', bottom: 'var(--th-cell)', left: 'var(--th-cell)' };
+      for (let side = 0; side < 4; side++) {
+        const [a, b] = view(ldCwN([7, 5], side));
+        const dir = a < 7 ? 'top' : a > 7 ? 'bottom' : b < 7 ? 'left' : 'right';
+        if (seatOfSide[side] != null) seg[dir] = `var(--p${side})`;
+      }
+      const homeHere = r.sides.filter(sd => sd.home > 0);
+      board.append(el('div', {
+        class: 'ld-centre', style: `grid-area: 7 / 7 / span 3 / span 3; background: conic-gradient(from -45deg, ${seg.top} 0 90deg, ${seg.right} 0 180deg, ${seg.bottom} 0 270deg, ${seg.left} 0 360deg)`,
+      }, el('span', { class: 'ld-home' }, homeHere.map(sd => el('span', { class: `th-dot th-p${sd.side}`, text: sd.home })))));
+
+      // squares: the shared track and each colour's lane
+      const cells = [];
+      LD_TRACK.forEach((rc, i) => {
+        const side = [0, 13, 26, 39].indexOf(i);
+        const star = [8, 21, 34, 47].includes(i);
+        cells.push({ rc, cls: 'ld-sq' + (side >= 0 ? ` ld-start ld-c${side}` : '') + (star ? ' ld-star' : '') });
+      });
+      for (let side = 0; side < 4; side++) {
+        for (let c = 1; c <= 5; c++) cells.push({ rc: ldCwN([7, c], side), cls: `ld-sq ld-lane ld-c${side}` });
+      }
+      // yard slots, where pawns wait
+      for (let side = 0; side < 4; side++) {
+        for (const s of [[1, 1], [1, 4], [4, 1], [4, 4]]) cells.push({ rc: ldCwN(s, side), cls: 'ld-slot' });
+      }
+      const pawnsAt = new Map();
+      for (const pw of r.pawns) {
+        if (pw.pos === 56) continue;
+        const k = key(pw.rc);
+        if (!pawnsAt.has(k)) pawnsAt.set(k, []);
+        pawnsAt.get(k).push(pw);
+      }
+      for (const c of cells) {
+        const k = key(c.rc);
+        const here = pawnsAt.get(k) || [];
+        const can = movable.has(k);
+        const cls = c.cls + (targets.has(k) ? ' ld-target' : '') + (can ? ' ld-can' : '');
+        const dots = here.length ? el('span', { class: 'ld-dots' + (here.length > 1 ? ' ld-many' : '') }, here.map(pw =>
+          el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, title: T('th.pawn', { name: nameOf(pw.seat) }), text: LD_SHAPES[sideOf[pw.seat]] }))) : null;
+        if (c.cls === 'ld-slot' && !here.length) continue;
+        board.append(can
+          ? el('button', { class: cls, type: 'button', style: at(c.rc),
+              'aria-label': here.some(pw => pw.pos === -1) ? T('ld.out') : T('th.move_here'),
+              onclick: (e) => act('ld_move', { pawn: movable.get(k) }, e.currentTarget) }, dots)
+          : el('div', { class: cls, style: at(c.rc) }, dots));
+      }
+      // the board first, so it is on screen on a phone; then the die, then the players
+      stage.append(el('section', { class: 'card th-wrap ld-wrap' }, board), dice, opps,
+        el('p', { class: 'muted th-legend', text: T('ld.legend') }));
+    }
+
     // S7 Final results
     function renderFinal(v) {
       const rummy = v.room.game === 'rummy' || v.room.game === 'kazhutha'; // fewest points wins
@@ -1657,7 +1811,7 @@
           el('a', { class: 'btn btn-ghost', href: 'index.php', text: T('final.new_room') }))));
     }
 
-    Object.assign(RENDER, { kallan_police: renderKP, rummy: renderRummy, kazhutha: renderKazhutha, thaayam: renderThaayam });
+    Object.assign(RENDER, { kallan_police: renderKP, rummy: renderRummy, kazhutha: renderKazhutha, thaayam: renderThaayam, ludo: renderLudo });
     poll();
   }
 

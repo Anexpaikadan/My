@@ -58,7 +58,7 @@ try {
         case 'room_create':
             need_post();
             $out = room_create(require_player(), (string)($in['game'] ?? ''),
-                (int)($in['max_players'] ?? 4), (int)($in['rounds'] ?? 5));
+                (int)($in['max_players'] ?? 4), (int)($in['rounds'] ?? 5), ['pawns' => (int)($in['pawns'] ?? 4)]);
             break;
 
         case 'room_info':
@@ -158,6 +158,17 @@ try {
         case 'th_move':
             need_post();
             $out = thaayam_move(require_player(), clean_code($in['code'] ?? ''),
+                (int)($in['pawn'] ?? -1), clean_action_id($in['action_id'] ?? ''));
+            break;
+
+        case 'ld_roll':
+            need_post();
+            $out = ludo_roll(require_player(), clean_code($in['code'] ?? ''), clean_action_id($in['action_id'] ?? ''));
+            break;
+
+        case 'ld_move':
+            need_post();
+            $out = ludo_move(require_player(), clean_code($in['code'] ?? ''),
                 (int)($in['pawn'] ?? -1), clean_action_id($in['action_id'] ?? ''));
             break;
 

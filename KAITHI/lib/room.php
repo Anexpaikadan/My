@@ -4,7 +4,7 @@ declare(strict_types=1);
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const AWAY_SECONDS = 30;
 const PUBLIC_AUTOSTART_SECONDS = 30;   // open tables start this long after the last join, once enough are in
-const GAMES = ['kallan_police', 'rummy', 'kazhutha', 'thaayam'];
+const GAMES = ['kallan_police', 'rummy', 'kazhutha', 'thaayam', 'ludo'];
 
 /**
  * Per game: player limits, allowed round counts, whether the lowest total wins,
@@ -22,6 +22,9 @@ function game_meta(string $game): array
         case 'kazhutha':
             return ['name' => 'Kazhutha', 'min' => 3, 'max' => 8, 'rounds' => [1, 3, 5], 'low_wins' => true,
                     'quick' => ['max' => 5, 'rounds' => 3]];
+        case 'ludo':
+            return ['name' => 'Ludo', 'min' => 2, 'max' => 4, 'rounds' => [1, 3], 'low_wins' => false,
+                    'quick' => ['max' => 4, 'rounds' => 1]];
         case 'thaayam':
             return ['name' => 'Thaayam', 'min' => 2, 'max' => 4, 'rounds' => [1, 3], 'low_wins' => false,
                     'quick' => ['max' => 4, 'rounds' => 1]];
@@ -38,6 +41,8 @@ function game_settings(string $game): array
             return ['turn_seconds' => 30, 'result_seconds' => 15];
         case 'kazhutha':
             return ['turn_seconds' => 20, 'result_seconds' => 10];
+        case 'ludo':
+            return ['turn_seconds' => 20, 'result_seconds' => 12, 'pawns' => 4];
         default:
             return ['turn_seconds' => 20, 'result_seconds' => 10];
     }
@@ -140,22 +145,26 @@ function seated_count(int $roomId): int
 
 // ---------------------------------------------------------------- actions
 
-function room_create(array $p, string $game, int $maxPlayers, int $rounds): array
+function room_create(array $p, string $game, int $maxPlayers, int $rounds, array $opts = []): array
 {
     rate_limit('room_create', 10, 60);
     game_meta($game);
-    return tx(fn() => create_room_row($p, $game, $maxPlayers, $rounds, false));
+    $extra = [];
+    if ($game === 'ludo' && (int)($opts['pawns'] ?? 4) === 2) {
+        $extra['pawns'] = 2;   // quick mode
+    }
+    return tx(fn() => create_room_row($p, $game, $maxPlayers, $rounds, false, $extra));
 }
 
 /** Insert a room with its host in seat 0. Caller runs inside a transaction. */
-function create_room_row(array $p, string $game, int $maxPlayers, int $rounds, bool $public): array
+function create_room_row(array $p, string $game, int $maxPlayers, int $rounds, bool $public, array $extra = []): array
 {
     $meta = game_meta($game);
     $maxPlayers = max($meta['min'], min($meta['max'], $maxPlayers));
     $rounds = in_array($rounds, $meta['rounds'], true) ? $rounds : $meta['quick']['rounds'];
     $code = new_room_code();
     q('INSERT INTO rooms (code, game, is_public, host_player_id, max_players, settings, rounds_total) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [$code, $game, $public ? 1 : 0, $p['id'], $maxPlayers, json_encode(game_settings($game)), $rounds]);
+        [$code, $game, $public ? 1 : 0, $p['id'], $maxPlayers, json_encode($extra + game_settings($game)), $rounds]);
     $roomId = (int)db()->lastInsertId();
     q('INSERT INTO room_players (room_id, player_id, seat) VALUES (?, ?, 0)', [$roomId, $p['id']]);
     sys_msg($roomId, $public ? 'sys.opened_table' : 'sys.made_room', ['name' => $p['nickname']]);
@@ -412,6 +421,7 @@ function start_round(string $game, int $roomId): void
         case 'kallan_police': kp_start_round($roomId); break;
         case 'rummy': rm_start_deal($roomId); break;
         case 'kazhutha': kz_start_round($roomId); break;
+        case 'ludo': ld_start_round($roomId); break;
         default: th_start_round($roomId);
     }
 }
@@ -426,6 +436,7 @@ function game_tick(array $room): bool
         case 'kallan_police': return kp_tick($room);
         case 'rummy': return rm_tick($room);
         case 'kazhutha': return kz_tick($room);
+        case 'ludo': return ld_tick($room);
         default: return th_tick($room);
     }
 }

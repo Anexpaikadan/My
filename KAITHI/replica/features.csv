@@ -51,28 +51,28 @@ V05,voice,Mute one player just for you,could,yes,
 V06,voice,Auto reconnect / drop after 90 s without polls,should,yes,lower seat calls again; bye sent on leave and page close
 V07,voice,Voice with strangers on open tables,could,skip,safety: open tables keep quick chat only (server-enforced)
 V08,voice,Relay for networks that block phone-to-phone (TURN),should,partial,set ice_servers in config.php; free STUN only by default
-L01,ludo,Ludo in game picker (2-4 players; 1 or 3 games),must,no,
-L02,ludo,15x15 board drawn in our own style; my colour at bottom-left,must,no,own SVG; no art from any Ludo app
-L03,ludo,Four pawns per player in the yard; a 6 brings one out,must,no,
-L04,ludo,Move by the throw: 51 track + 5 home column + home (exact throw),must,no,
-L05,ludo,Extra throw on 6; three 6s in a row ends the turn,must,no,
-L06,ludo,Capture sends the pawn back to the yard,must,no,
-L07,ludo,Safe squares: start squares + 4 star squares,should,no,house rule; confirm with owner
-L08,ludo,Extra throw on capture and on reaching home,should,no,house rule; confirm with owner
-L09,ludo,Only legal pawns glow; single legal move plays itself,must,no,
-L10,ludo,No legal move: turn passes with a message,must,no,
-L11,ludo,Turn timer with auto throw and auto move; 3 s auto-moves for players who left,must,no,reuse Thaayam
-L12,ludo,Places 1st-4th and points per game,must,no,keep playing after the first winner (default)
-L13,ludo,Win / lose sounds and final results with rematch,should,no,reuse
-L14,ludo,Play online quick match for Ludo,should,no,reuse quick_match
-L15,ludo,Hidden-state safety: server decides every throw (no client dice),must,no,random_int on the server
-L16,ludo,Idempotent throw / move (double tap safe),must,no,reuse action_id
-L17,ludo,Malayalam strings,should,no,
-L18,ludo,Colour-blind safe (shape marks on yards and pawns),should,no,
+L01,ludo,Ludo in game picker (2-4 players; 1 or 3 games),must,yes,
+L02,ludo,15x15 board drawn in our own style; my colour at bottom-left,must,yes,own SVG; no art from any Ludo app
+L03,ludo,Four pawns per player in the yard; a 6 brings one out,must,yes,
+L04,ludo,Move by the throw: 51 track + 5 home column + home (exact throw),must,yes,
+L05,ludo,Extra throw on 6; three 6s in a row ends the turn,must,yes,
+L06,ludo,Capture sends the pawn back to the yard,must,yes,
+L07,ludo,Safe squares: start squares + 4 star squares,should,yes,house rule; confirm with owner
+L08,ludo,Extra throw on capture and on reaching home,should,yes,house rule; confirm with owner
+L09,ludo,Only legal pawns glow; single legal move plays itself,must,yes,
+L10,ludo,No legal move: turn passes with a message,must,yes,
+L11,ludo,Turn timer with auto throw and auto move; 3 s auto-moves for players who left,must,yes,reuse Thaayam
+L12,ludo,Places 1st-4th and points per game,must,yes,keep playing after the first winner (default)
+L13,ludo,Win / lose sounds and final results with rematch,should,yes,reuse
+L14,ludo,Play online quick match for Ludo,should,yes,reuse quick_match
+L15,ludo,Hidden-state safety: server decides every throw (no client dice),must,yes,random_int on the server
+L16,ludo,Idempotent throw / move (double tap safe),must,yes,reuse action_id
+L17,ludo,Malayalam strings,should,yes,first draft; native review needed
+L18,ludo,Colour-blind safe (shape marks on yards and pawns),should,yes,
 L19,ludo,Blocks (two own pawns block a square),could,no,house rule; off by default
-L20,ludo,Quick mode (2 pawns or first-home wins),could,no,later option
+L20,ludo,Quick mode (2 pawns or first-home wins),could,yes,room option: 4 pawns or quick 2 pawns
 L21,ludo,Other Ludo apps' names / art / sounds / coins,could,skip,owned by those apps; KAITHI is points-only
-L22,ludo,Play vs computer (bots fill empty seats),should,no,reuse auto-move for players who left; seen in reference app (unverified)
+L22,ludo,Play vs computer (bots fill empty seats),should,skip,not wanted by the owner (2026-12-03)
 L23,ludo,Pass-and-play on one phone,could,no,seen in reference app (unverified)
 L24,ludo,Team-up mode 2 vs 2,could,no,seen in reference app (unverified); pairs well with voice
 L25,ludo,5-6 player board,could,no,seen in reference app (unverified); needs a different board

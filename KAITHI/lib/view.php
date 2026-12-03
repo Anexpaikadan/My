@@ -59,6 +59,7 @@ function build_view(array $room, array $me): array
             case 'kallan_police': $view['round'] = kp_view($room, $mySeat); break;
             case 'rummy': $view['round'] = rummy_view($room, $mySeat); break;
             case 'kazhutha': $view['round'] = kazhutha_view($room, $mySeat); break;
+            case 'ludo': $view['round'] = ludo_view($room, $mySeat); break;
             default: $view['round'] = thaayam_view($room, $mySeat);
         }
     }

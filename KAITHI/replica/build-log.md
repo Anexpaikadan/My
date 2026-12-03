@@ -151,3 +151,21 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - **Harder than expected / still to check on real phones**: some mobile networks (CGNAT, strict firewalls) can't
   connect phone to phone with STUN alone. Those calls need a TURN relay in `ice_servers`; without one, a pair
   stays on "Connecting…". Test on two phones on different mobile networks (Jio + Airtel) before launch.
+
+## Ludo (2026-12-03)
+
+- **Rules** (`lib/ludo_rules.php`, pure functions): 15×15 board, 52-square track, 5-square lane per colour, home needs an
+  exact throw. A 6 brings a pawn out. 6, a capture or a pawn home: throw again; three 6s in a row end the turn.
+  Captures except on the 4 start squares and 4 stars. Finished players keep their place; the rest play on.
+  Points by place (n players: n-1 … 0), most points after 1 or 3 games wins. Quick mode: 2 pawns each.
+- **Flow** (`lib/ludo.php`) reuses the Thaayam pattern on `game_states`: server throws the die (`random_int`),
+  one legal move plays itself, 20 s turns with auto throw/move, 3 s auto-moves for players who left.
+- **Board** (`renderLudo` in assets/app.js): CSS grid drawn in KAITHI's night style, turned so each player's yard
+  is bottom-left; colour + shape marks (● ▲ ■ ◆) for colour-blind players; movable pawns glow; centre shows pawns home.
+  Board comes first on phones, then the die, then the players.
+- **Not built**: play vs computer (owner said no), team mode, 5–6 players, blocks.
+- Migration `migrations/005_ludo.sql` (adds `ludo` to the game list); `schema.sql` updated.
+- Tests: `tests/ludo_rules_test.php` (42: board geometry, paths, safe squares, moves, captures, places, auto move),
+  `tests/ludo_api_test.py` (27: turns, idempotent throws, whole 2- and 3-player games by timeouts, quick mode,
+  leaver auto-play, Play online), `tests/e2e/ludo_e2e.js` (15: home options, 4 browsers each see their yard
+  bottom-left, throw by keyboard, pick a pawn, Malayalam, no console errors). Earlier suites still pass.

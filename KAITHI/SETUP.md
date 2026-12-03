@@ -25,7 +25,7 @@
    ```
 6. **Database set up earlier?** Run the migrations you haven't run yet, in order, once each:
    `migrations\002_more_games.sql` (Kazhutha, Thaayam, open tables), `migrations\003_app_push_admin.sql`
-   (notifications, developer page, releases) and `migrations\004_voice.sql` (voice chat). A fresh `schema.sql` already includes all three.
+   (notifications, developer page, releases) `migrations\004_voice.sql` (voice chat) and `migrations\005_ludo.sql` (Ludo). A fresh `schema.sql` already includes all of them.
 7. Push and login tests: `C:\xampp\php\php.exe tests\push_test.php` and `python tests\app_admin_api_test.py`
    (the second logs in with the local test developer saved in `.dev-admin.txt`).
 

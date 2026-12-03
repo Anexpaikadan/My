@@ -54,6 +54,13 @@ page_head(t('app.title'), 'home');
             <small><?= h(t('home.th_desc')) ?></small>
           </span>
         </label>
+        <label class="choice">
+          <input type="radio" name="game" value="ludo">
+          <span class="choice-body">
+            <strong><span aria-hidden="true">🏁</span> <?= h(t('game.ludo')) ?></strong>
+            <small><?= h(t('home.ld_desc')) ?></small>
+          </span>
+        </label>
       </div>
     </fieldset>
 
@@ -122,6 +129,32 @@ page_head(t('app.title'), 'home');
       </fieldset>
     </div>
 
+    <div class="stack" data-for="ludo" hidden>
+      <fieldset class="field">
+        <legend><?= h(t('home.players')) ?></legend>
+        <div class="seg">
+          <?php foreach ([2, 3, 4] as $n): ?>
+            <label><input type="radio" name="ld_players" value="<?= $n ?>" <?= $n === 4 ? 'checked' : '' ?>><span><?= $n ?></span></label>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend><?= h(t('home.games')) ?></legend>
+        <div class="seg">
+          <?php foreach ([1, 3] as $n): ?>
+            <label><input type="radio" name="ld_games" value="<?= $n ?>" <?= $n === 1 ? 'checked' : '' ?>><span><?= $n ?></span></label>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend><?= h(t('home.ld_mode')) ?></legend>
+        <div class="seg">
+          <label><input type="radio" name="ld_pawns" value="4" checked><span><?= h(t('home.ld_normal')) ?></span></label>
+          <label><input type="radio" name="ld_pawns" value="2"><span><?= h(t('home.ld_quick')) ?></span></label>
+        </div>
+      </fieldset>
+    </div>
+
     <p class="error" id="create-error" role="alert" hidden></p>
     <div class="play-ways">
       <div class="play-way">
@@ -160,6 +193,13 @@ page_head(t('app.title'), 'home');
     <summary><?= h(t('home.th_rules')) ?></summary>
     <ul>
       <?php for ($i = 1; $i <= 6; $i++): ?><li><?= h(t("home.th_r$i")) ?></li><?php endfor; ?>
+    </ul>
+  </details>
+
+  <details class="card rules">
+    <summary><?= h(t('home.ld_rules')) ?></summary>
+    <ul>
+      <?php for ($i = 1; $i <= 6; $i++): ?><li><?= h(t("home.ld_r$i")) ?></li><?php endfor; ?>
     </ul>
   </details>
 </main>

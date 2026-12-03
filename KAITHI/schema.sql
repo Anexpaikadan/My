@@ -20,7 +20,7 @@ CREATE TABLE players (
 CREATE TABLE rooms (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   code            CHAR(6)      NOT NULL,            -- e.g. K7QM2X, alphabet without 0/O/1/I
-  game            ENUM('kallan_police','rummy','kazhutha','thaayam') NOT NULL,
+  game            ENUM('kallan_police','rummy','kazhutha','thaayam','ludo') NOT NULL,
   host_player_id  BIGINT UNSIGNED NOT NULL,
   max_players     TINYINT UNSIGNED NOT NULL,
   status          ENUM('waiting','playing','finished','abandoned') NOT NULL DEFAULT 'waiting',
