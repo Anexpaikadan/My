@@ -984,7 +984,9 @@
       return r.phase === 'turns' && r.turn_seat === me;
     }
 
+    let chatWasOpen = false;   // phone chat drawer state before minimising, restored when the game opens again
     function setMin(m, quiet) {
+      if (m && !minimized) chatWasOpen = chat.classList.contains('is-open');
       minimized = m;
       try { sessionStorage.setItem(minKey, m ? '1' : '0'); } catch { /* private mode */ }
       document.body.classList.toggle('game-min', m);
@@ -992,7 +994,7 @@
       minBtn.setAttribute('aria-label', T(m ? 'gw.open' : 'gw.minimize'));
       minBtn.title = T(m ? 'gw.open' : 'gw.minimize');
       minBtn.textContent = m ? '▢' : '▁';
-      setChat(m);
+      setChat(m || chatWasOpen);
       if (m) chatToggle.setAttribute('aria-label', T('chat.title'));   // not a toggle while it fills the screen
       paintBubble();
       if (m && !quiet) {
@@ -1014,14 +1016,16 @@
         const joined = v.players.filter(p => !p.left).length;
         secs = `${joined}/${v.room.max_players}`;
         label = T('gw.waiting');
-      } else if (v.room.status === 'finished') {
-        secs = '🏆';
-        label = T('gw.over');
-      } else {
+      } else if (v.room.status === 'playing') {
         secs = left == null ? '' : String(left);
         const r = v.round;
-        label = mine ? T('gw.your_turn')
-          : (r && r.turn_seat != null && r.phase === 'turns' ? nameOf(r.turn_seat) : (r && r.police_seat != null ? nameOf(r.police_seat) : ''));
+        if (mine) label = T('gw.your_turn');
+        else if (!r || r.phase === 'scored') label = T('gw.over');          // results pause between rounds
+        else if (r.phase === 'turns' && r.turn_seat != null) label = nameOf(r.turn_seat);
+        else if (r.phase === 'guess' && r.police_seat != null) label = nameOf(r.police_seat);
+      } else {                                                              // finished, abandoned
+        secs = v.room.status === 'finished' ? '🏆' : '';
+        label = T(v.room.status === 'finished' ? 'gw.over' : 'gw.closed');
       }
       bubble.querySelector('.gb-icon').textContent = GAME_ICON[v.room.game] || '🎮';
       bubble.querySelector('.gb-secs').textContent = secs;
@@ -1040,7 +1044,7 @@
       if (saved >= 0 && saved <= 100) bubble.style.top = saved + '%';
       bubble.addEventListener('pointerdown', (e) => {
         down = true; dragged = false; startY = e.clientY; startTop = bubble.getBoundingClientRect().top;
-        bubble.setPointerCapture(e.pointerId);
+        try { bubble.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
       });
       bubble.addEventListener('pointermove', (e) => {
         if (!down) return;
@@ -1051,10 +1055,14 @@
         const top = Math.min(window.innerHeight - h - 8, Math.max(8, startTop + dy));
         bubble.style.top = (top / window.innerHeight * 100).toFixed(1) + '%';
       });
-      bubble.addEventListener('pointerup', () => {
+      const endDrag = () => {
+        if (!down) return;
         down = false;
         if (dragged) store.set('kg_bubble_top', parseFloat(bubble.style.top));
-      });
+      };
+      bubble.addEventListener('pointerup', endDrag);
+      bubble.addEventListener('pointercancel', endDrag);       // e.g. a system gesture or context menu
+      bubble.addEventListener('lostpointercapture', endDrag);
       bubble.addEventListener('click', (e) => {
         if (dragged) { e.preventDefault(); dragged = false; return; }
         setMin(false);

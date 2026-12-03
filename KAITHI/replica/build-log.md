@@ -176,4 +176,6 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   The game waits in a round button on the left edge: game icon + seconds left, amber and pulsing on your turn,
   red in the last 5 s, players joined in the lobby, 🏆 at the end. Tap to open, drag to move (remembered).
 - The game window pops up by itself when a game starts. State is remembered per room for the session.
-- Specs: `replica/design/components.md`. Test: `tests/e2e/game_window_e2e.js` (17 checks, phone + desktop, keyboard).
+- Specs: `replica/design/components.md`. Test: `tests/e2e/game_window_e2e.js` (22 checks, phone + desktop, keyboard).
+- Review fixes: button says "Results" during the pause between rounds (no stale Kallan-Police name), "Closed" on an
+  abandoned room; the phone chat drawer comes back as it was; a cancelled touch/mouse gesture ends the drag.

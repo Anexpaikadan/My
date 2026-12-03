@@ -94,6 +94,30 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   await b.locator('.ld-board').waitFor();
   check(!(await b.locator('.game-bubble').isVisible()), 'reload keeps the last state (open)');
 
+  console.log('6. review fixes');
+  // phone chat drawer comes back as it was
+  await a.locator('#chat-toggle').click();
+  check(await a.locator('#chat').evaluate(n => n.classList.contains('is-open')), 'phone: chat drawer open');
+  await a.getByRole('button', { name: /Minimize game/ }).click();
+  await a.locator('.game-bubble').click();
+  check(await a.locator('#chat').evaluate(n => n.classList.contains('is-open')), 'reopening the game keeps the chat drawer open');
+  await a.locator('#chat-toggle').click();
+  // a cancelled gesture does not leave the button stuck to the pointer
+  await a.getByRole('button', { name: /Minimize game/ }).click();
+  const top0 = (await bubble.boundingBox()).y;
+  await bubble.dispatchEvent('pointerdown', { pointerId: 7, clientY: top0 + 30, isPrimary: true, button: 0 });
+  await bubble.dispatchEvent('pointercancel', { pointerId: 7 });
+  await bubble.dispatchEvent('pointermove', { pointerId: 7, clientY: top0 + 260, isPrimary: true });
+  check(Math.abs((await bubble.boundingBox()).y - top0) < 2, 'after a cancelled gesture the button stays put');
+  // results / closed rooms don't show a stale turn
+  await a.evaluate(() => {});
+  const { execFileSync } = require('child_process');
+  execFileSync(process.env.MYSQL || 'mysql', ['-uroot', process.env.DB || 'kg', '-e',
+    `UPDATE rooms SET status = 'abandoned', version = version + 1 WHERE code = '${code}'`]);
+  await a.waitForFunction(() => document.querySelector('.gb-label')?.textContent === 'Closed', null, { timeout: 8000 })
+    .then(() => check(true, 'closed room: button says Closed, no turn or countdown'), () => check(false, 'closed room: button says Closed'));
+  check(!(await bubble.evaluate(n => n.classList.contains('is-mine'))) && (await a.locator('.gb-secs').textContent()) === '', 'no your-turn colour or seconds on a closed room');
+
   const real = errors.filter(e => !/Failed to load resource|favicon/i.test(e));
   check(real.length === 0, 'no console errors' + (real.length ? ': ' + real.join(' | ') : ''));
   console.log(`\n${pass} passed, ${fail} failed`);
