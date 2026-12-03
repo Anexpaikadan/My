@@ -162,7 +162,13 @@ function render(v) {
 6. Animate only `transform` and `opacity` (and `box-shadow` for glows). Don't animate layout properties.
 7. **Entrance animations use the separate `translate`, `scale` and `rotate` properties**, never `transform`, so they cannot fight a component's own transform (centring, hover, press).
 8. **A big moment plays once.** The stage is rebuilt on every poll, so a celebration (result card, count-up) is keyed and only replays for a new result.
-9. Tests must not depend on animation timing. Wait for the end state (for example `locator.waitFor()`), not for a fixed delay.
+9. **Board motion hooks** (`Motion` in app.js, set in the per-game section):
+   - `Motion.enter(node, {from, turn, spin, delay, duration})` flies a new node in from a selector (`from`), optionally face down turning over (`turn`) or spinning (`spin`, degrees).
+   - `cardEl(c, wild, {tilt, from, turn})` sets `--tilt`, `data-from` and `data-turn`, so a card says where it comes from.
+   - `dealIn(v)` runs on a new round (deal, chits, board ripple); `boardIn(v, prev)` on a phase change (the Kallan-Police stamp); `exitTo(key, v, prev)` names where a removed card flies (`.kz-gone` = off the table); `ludoHop` / `thaayamHop` return `{key, cells}` for a square-by-square hop.
+   - Thaayam's view sends `sides[].path` (25 squares, side coordinates) for the hop; board cells carry `data-k="row,col"` in shown coordinates.
+   - Opponent chips carry `data-seat` so motion can start or end at a player.
+10. Tests must not depend on animation timing. Wait for the end state (for example `locator.waitFor()`), not for a fixed delay.
 
 ---
 

@@ -317,3 +317,15 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - gamefeel 18/18, game_window 22/22, motion 8/8, ludo 21/21, voice 21/21;
   - api 58, ludo_api 27, rummy_api 40, new_games_api 32, voice_api 31;
   - rules 42 + 64 + 51.
+
+## v34 to v37: board animations, step by step (details in UPDATES.md)
+
+- **Step 1 (v34): motion engine.** `Motion.enter` (from, turn, spin), `Motion.exit`, `exitTo`, `dealIn`, `boardIn`, `boardFx`; `snapshot()` keeps the node so a removed card can fly off as a ghost.
+- **Step 2 (v35): cards.** Rummy deal from the deck face down, deck draw turns over, an opponent's discard flies from their chip and lands tilted; Kazhutha cards land from the player, a finished trick flies to the taker or off the table.
+- **Step 3 (v36): Kallan-Police.** Chits spin out from the table; the arrest stamp (handcuffs or a cross) slams down on the guessed player.
+- **Step 4 (v37): Thaayam and Ludo.** Board ripple from the centre and pawn drop on a new game; Thaayam hop along the path the server now sends (`sides[].path`); die nudge on your throw; Thaayam movable pawns bob.
+- **Speed:** Ludo ripple at 390×844 and 4× CPU: median frame 16.7 ms; one 133 ms frame is the board render itself (identical with reduced motion).
+- **Tests:**
+  - boardfx 16/16, gamefeel 18/18, game_window 22/22, motion 8/8, ludo 21/21, voice 21/21;
+  - api 58, ludo_api 27, rummy_api 40, new_games_api 32, voice_api 31;
+  - rules 42 + 64 + 51.

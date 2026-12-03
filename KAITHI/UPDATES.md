@@ -3,6 +3,46 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Board animations (versions 34 to 37)
+
+### Step 4: Thaayam and Ludo boards (v37)
+- **The board builds itself in:** at the start of a game the squares ripple out from the centre, then the pawns drop
+  into place.
+- **Thaayam pawns hop:** a Thaayam pawn now hops square by square to where it lands, like a Ludo pawn, and the step
+  sound plays for each square.
+- **"Your throw":** the die wiggles every few seconds when it is your turn to throw.
+- **Movable pawns bob:** in Thaayam, the pawns you can move bob gently, as they already did in Ludo.
+
+### Step 3: Kallan-Police (v36)
+- **Chits are dealt:** at the start of each round the chits fly out from the middle of the table, spinning, one to
+  each player.
+- **The arrest stamp:** when the police guess, a stamp slams down on the guessed player: handcuffs if caught, a cross
+  if not.
+  - Caught: the chit shakes.
+  - Missed: the thief's chit hops away.
+
+### Step 2: Rummy and Kazhutha cards (v35)
+- **Dealing:** a new hand is dealt from the deck face down, and each card turns over as it lands.
+- **Drawing:** a card drawn from the deck arrives face down and turns over in your hand.
+- **Throwing:** a card someone else discards flies in from their name to the open pile, and lands at a slight angle
+  like a real card.
+- **Kazhutha:**
+  - a card played by another player flies from their name onto the table;
+  - when a trick is done, its cards fly off the table (to whoever has to pick them up after a cut) instead of
+    vanishing.
+
+### Step 1: the motion engine (v34)
+- The behind-the-scenes engine the other steps use: things can enter from a given place, turn over, spin, and leave
+  towards a given place.
+
+### For every step
+- **Reduced motion:** with "reduce motion" on, the boards simply appear as they are.
+- **Speed:** on a simulated phone (4× slower processor), the Ludo board's 225 squares ripple in at a steady 60 frames
+  a second. The one slow frame (about 130 ms) is the board being drawn at the start of the game, and it is just as
+  slow with all animation off.
+- **Tests:** a new test file, `tests/e2e/boardfx_e2e.js`, checks the deal, draw, throw, trick, chits, stamp, board
+  ripple, die nudge and pawn hop (16 checks). All the older tests pass too.
+
 ## Game-app feel (versions 29 to 33)
 
 ### Step 4: banners and the result card (v32, v33)
