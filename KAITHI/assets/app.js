@@ -1446,7 +1446,8 @@
       snapshot() {
         const m = new Map();
         if (calm.matches || !stage.animate) return m;
-        stage.querySelectorAll('[data-flip]').forEach(n => { if (!m.has(n.dataset.flip)) m.set(n.dataset.flip, n.getBoundingClientRect()); });
+        // the node is kept too, so a piece that leaves the table can fly off instead of vanishing
+        stage.querySelectorAll('[data-flip]').forEach(n => { if (!m.has(n.dataset.flip)) m.set(n.dataset.flip, { rect: n.getBoundingClientRect(), node: n }); });
         return m;
       },
       screenKey(v) {
@@ -1464,17 +1465,20 @@
           [...stage.children].forEach((n, i) => n.animate(
             [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
             { duration: 320, delay: Math.min(i, 6) * 45, easing: EASE, fill: 'backwards' }));
+          if (prev && v.round && v.room.status === 'playing' && (!prev.round || prev.round.no !== v.round.no || prev.room.status !== 'playing')) {
+            this.dealIn(v);
+          }
+          this.boardIn(v, prev);
           return;
         }
-        const hop = this.ludoHop(prev, v);
+        const hop = this.ludoHop(prev, v) || this.thaayamHop(prev, v);
+        const present = new Set();
         stage.querySelectorAll('[data-flip]').forEach(n => {
+          present.add(n.dataset.flip);
           if (hop && n.dataset.flip === hop.key) { this.hopAlong(n, hop.cells); return; }
-          const a = before.get(n.dataset.flip);
+          const a = before.get(n.dataset.flip)?.rect;
           const b = n.getBoundingClientRect();
-          if (!a) {
-            n.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
-            return;
-          }
+          if (!a) { this.enter(n); return; }
           const dx = a.left - b.left;
           const dy = a.top - b.top;
           if (Math.abs(dx) + Math.abs(dy) < 1) return;
@@ -1484,6 +1488,13 @@
           n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
             { duration: 420, delay, easing: EASE, fill: 'backwards' }).finished.then(() => { n.style.zIndex = ''; }, () => {});
         });
+        // pieces that left the table fly to where they went (a game says where in exitTo)
+        before.forEach((e, key) => {
+          if (present.has(key)) return;
+          const to = this.exitTo(key, v, prev);
+          if (to) this.exit(e, to);
+        });
+        this.boardFx(prev, v);
         // your turn: the banner pops
         const mine = r => r && r.phase === 'turns' && r.turn_seat === v.me.seat;
         if (v.round && mine(v.round) && !(prev && prev.round && mine(prev.round) && prev.round.stage === v.round.stage)) {
@@ -1492,6 +1503,67 @@
             { duration: 380, easing: EASE });
         }
       },
+      /** Center of an element (or null). */
+      centre(sel) {
+        const t = typeof sel === 'string' ? (stage.querySelector(sel) || document.querySelector(sel)) : sel;
+        if (!t) return null;
+        const r = t.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      },
+      /**
+       * A piece arrives. With data-from="<selector>" it flies in from there (the deck, an opponent's chip);
+       * with data-turn="1" it is face down until halfway, then turns over. Otherwise it pops in.
+       */
+      enter(n, opts = {}) {
+        const from = this.centre(opts.from || n.dataset.from || '');
+        if (!from) {
+          n.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE, delay: opts.delay || 0, fill: 'backwards' });
+          return;
+        }
+        const b = n.getBoundingClientRect();
+        const dx = from.x - (b.left + b.width / 2);
+        const dy = from.y - (b.top + b.height / 2);
+        const turn = opts.turn ?? n.dataset.turn === '1';
+        const spin = opts.spin ?? (dx > 0 ? 14 : -14);
+        const dur = opts.duration || 460;
+        const delay = opts.delay || 0;
+        const frames = turn
+          ? [{ transform: `translate(${dx}px, ${dy}px) scale(.5) rotate(${spin}deg)`, opacity: .3 },
+             { transform: `translate(${dx * .4}px, ${dy * .4}px) scale(.05, .85)`, opacity: 1, offset: .45 },
+             { transform: 'none', opacity: 1 }]
+          : [{ transform: `translate(${dx}px, ${dy}px) scale(.5) rotate(${spin}deg)`, opacity: .3 },
+             { transform: 'none', opacity: 1 }];
+        if (turn) {
+          n.classList.add('is-back');
+          setTimeout(() => n.classList.remove('is-back'), delay + dur * .45);
+        }
+        n.style.zIndex = 6;
+        n.animate(frames, { duration: dur, delay, easing: EASE, fill: 'backwards' })
+          .finished.then(() => { n.style.zIndex = ''; n.classList.remove('is-back'); }, () => n.classList.remove('is-back'));
+      },
+      /** A piece that left the table: its old node flies from where it was to the target and fades. */
+      exit(e, to) {
+        const t = this.centre(to);
+        if (!t || !e.node) return;
+        const r = e.rect;
+        const g = e.node;
+        g.removeAttribute('data-flip');
+        Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+          margin: '0', zIndex: '7', pointerEvents: 'none' });
+        g.setAttribute('aria-hidden', 'true');
+        document.body.append(g);
+        const dx = t.x - (r.left + r.width / 2);
+        const dy = t.y - (r.top + r.height / 2);
+        g.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(.35) rotate(${dx > 0 ? 20 : -20}deg)`, opacity: 0 }],
+          { duration: 480, easing: 'cubic-bezier(.5, 0, .75, 0)' }).finished.then(() => g.remove(), () => g.remove());
+      },
+      // per-game hooks, filled in by each game's step below
+      exitTo() { return null; },
+      dealIn() {},
+      boardIn() {},
+      boardFx() {},
+      thaayamHop() { return null; },
+
       /** The Ludo pawn that just moved along the track: the squares it passed, in order. */
       ludoHop(prev, v) {
         if (v.room.game !== 'ludo' || !prev || !prev.round || !v.round) return null;
@@ -1849,6 +1921,9 @@
       return [...cards].sort((a, b) => key(a) - key(b));
     }
 
+    /** A small, stable tilt per card (-7..7 deg), so a pile looks tossed, not stacked by a machine. */
+    const tiltOf = (c) => { let h = 7; for (const ch of String(c)) h = (h * 31 + ch.charCodeAt(0)) % 997; return (h % 15) - 7; };
+
     function cardEl(c, w, o = {}) {
       const joker = isJoker(c, w);
       const printed = c[0] === 'X';
@@ -1859,6 +1934,7 @@
         + (o.selected ? ' is-sel' : '') + (o.fresh ? ' is-new' : '');
       return el(o.onclick ? 'button' : 'div', {
         class: cls, type: o.onclick ? 'button' : null, title: label, 'aria-label': label, 'data-flip': o.small ? null : 'c' + c,
+        style: o.tilt ? `--tilt: ${tiltOf(c)}deg` : null, 'data-from': o.from || null, 'data-turn': o.turn ? '1' : null,
         'aria-pressed': o.selectable ? String(!!o.selected) : null, onclick: o.onclick,
       },
       el('span', { class: 'pc-rank', 'aria-hidden': 'true', text: printed ? '★' : rankLabel(c[0]) }),

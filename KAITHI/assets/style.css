@@ -1272,3 +1272,14 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
 @keyframes rh-spin { to { rotate: 1turn; } }
 @keyframes rh-pop { 0% { opacity: 0; scale: .2; rotate: -25deg; } 70% { opacity: 1; scale: 1.12; rotate: 6deg; } }
 @keyframes rank-in { from { opacity: 0; translate: -24px 0; } }
+
+/* ================================================================ board animations, step 1: motion engine
+   Motion.enter: a card arriving face down (.is-back) turns over halfway. Motion.exit: ghosts fly off from <body>.
+   Table cards get a stable tilt (--tilt from tiltOf) through the separate rotate property, so FLIP transforms
+   never fight it. */
+.pc.is-back {
+  background: repeating-linear-gradient(45deg, var(--chit-back), var(--chit-back) 5px, var(--chit-back-2) 5px, var(--chit-back-2) 10px);
+  border: 2px solid var(--accent);
+}
+.pc.is-back > * { visibility: hidden; }
+.pc[style*="--tilt"] { rotate: var(--tilt); }
