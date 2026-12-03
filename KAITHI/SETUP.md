@@ -24,8 +24,8 @@
    python tests\new_games_api_test.py
    ```
 6. **Database set up earlier?** Run the migrations you haven't run yet, in order, once each:
-   `migrations\002_more_games.sql` (Kazhutha, Thaayam, open tables) and `migrations\003_app_push_admin.sql`
-   (notifications, developer page, releases). A fresh `schema.sql` already includes both.
+   `migrations\002_more_games.sql` (Kazhutha, Thaayam, open tables), `migrations\003_app_push_admin.sql`
+   (notifications, developer page, releases) and `migrations\004_voice.sql` (voice chat). A fresh `schema.sql` already includes all three.
 7. Push and login tests: `C:\xampp\php\php.exe tests\push_test.php` and `python tests\app_admin_api_test.py`
    (the second logs in with the local test developer saved in `.dev-admin.txt`).
 
@@ -50,3 +50,7 @@
    An Android `.apk` can be attached to a release; it is kept in `uploads/` (blocked from direct access) and served by
    `download.php`. Upload size is limited by PHP `upload_max_filesize` / `post_max_size` (raise them in hPanel).
 10. The hourly cron job also sends any notifications that could not go out straight away.
+11. **Voice chat** (private rooms): import `migrations/004_voice.sql` in phpMyAdmin once. It needs HTTPS (the microphone
+    only works on secure pages). Calls go phone to phone; free STUN servers connect most of them. If two phones on
+    some mobile networks stay on "Connecting…", add a TURN relay in `config.php` → `ice_servers` (see `config.example.php`).
+    To switch voice off: `'voice_enabled' => false`. Tests: `python tests/voice_api_test.py`, `node tests/e2e/voice_e2e.js`.

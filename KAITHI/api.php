@@ -161,6 +161,28 @@ try {
                 (int)($in['pawn'] ?? -1), clean_action_id($in['action_id'] ?? ''));
             break;
 
+        // ---- voice chat / group call
+        case 'voice_join':
+            need_post();
+            $out = voice_join(require_player(), clean_code($in['code'] ?? ''), !empty($in['muted']));
+            break;
+
+        case 'voice_leave':
+            need_post();
+            $out = voice_leave(require_player(), clean_code($in['code'] ?? ''));
+            break;
+
+        case 'voice_mute':
+            need_post();
+            $out = voice_mute(require_player(), clean_code($in['code'] ?? ''), !empty($in['muted']));
+            break;
+
+        case 'voice_signal':
+            need_post();
+            $out = voice_signal(require_player(), clean_code($in['code'] ?? ''), (int)($in['to'] ?? -1),
+                (string)($in['kind'] ?? ''), (string)($in['sdp'] ?? ''));
+            break;
+
         // ---- app, push, notifications (players)
         case 'app_info':
             $out = app_info() + ['push_key' => push_ready() ? config()['vapid_public'] : null];

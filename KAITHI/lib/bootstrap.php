@@ -19,3 +19,4 @@ require __DIR__ . '/view.php';
 require __DIR__ . '/push.php';
 require __DIR__ . '/notify.php';
 require __DIR__ . '/devs.php';
+require __DIR__ . '/voice.php';

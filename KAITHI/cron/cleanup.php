@@ -16,6 +16,9 @@ $players = q('DELETE p FROM players p
               LEFT JOIN rooms r ON r.host_player_id = p.id
               WHERE rp.id IS NULL AND r.id IS NULL AND p.last_seen_at < NOW(3) - INTERVAL 30 DAY')->rowCount();
 
+$voice = q('DELETE FROM voice_signals WHERE created_at < NOW(3) - INTERVAL 10 MINUTE')->rowCount()
+       + q('DELETE FROM voice_members WHERE last_ping < NOW(3) - INTERVAL 10 MINUTE')->rowCount();
+echo gmdate('c') . " voice_rows={$voice}\n";
 echo gmdate('c') . " abandoned={$abandoned} deleted_rooms={$deleted} actions={$actions} players={$players}\n";
 
 // pushes that could not go out with their request, and old notifications

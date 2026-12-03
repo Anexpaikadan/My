@@ -43,3 +43,11 @@ F41,games,Thaayam dice board game 2-4 players,should,yes,5x5 board; 1 to come ou
 F42,online,Play online now (quick match),should,yes,joins the oldest open table for the game or opens one; starts when full or 30s after the last join
 F43,online,Safe chat with strangers,must,yes,open tables allow only 8 ready-made phrases and 7 emoji; enforced on the server
 F44,online,Block / report players,could,no,not needed while open-table chat is phrases only; revisit if free text is ever allowed
+V01,voice,Voice chat in private rooms (lobby and during the game),should,yes,WebRTC phone to phone; server only passes offer/answer through the poll (lib/voice.php)
+V02,voice,Group call up to 8 players,should,yes,one connection per pair (mesh); fine for voice up to 8
+V03,voice,Who is talking (ring on the speaker),should,yes,level meter on each received voice
+V04,voice,Mute yourself + others see you muted,should,yes,
+V05,voice,Mute one player just for you,could,yes,
+V06,voice,Auto reconnect / drop after 90 s without polls,should,yes,lower seat calls again; bye sent on leave and page close
+V07,voice,Voice with strangers on open tables,could,skip,safety: open tables keep quick chat only (server-enforced)
+V08,voice,Relay for networks that block phone-to-phone (TURN),should,partial,set ice_servers in config.php; free STUN only by default

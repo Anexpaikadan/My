@@ -457,6 +457,322 @@
     return prefix + T(m.k, p);
   }
 
+  // ------------------------------------------------------------ voice chat / group call
+  // Sound goes phone to phone (WebRTC, one connection per pair). The server only passes the short
+  // connection messages along through the normal poll, so no extra server or WebSocket is needed.
+  // Players are addressed by seat. Rule for who calls whom: someone who joins calls everyone already in;
+  // after that, if a connection drops or never comes up, the lower seat calls again.
+  function makeVoice({ code, bar, api, toast, nameOf, pollNow }) {
+    const V = {
+      on: false, busy: false, seat: null, ice: [], stream: null, muted: false,
+      members: [], peers: new Map(), firstSeen: new Map(), mutedForMe: new Set(),
+      queue: Promise.resolve(), actx: null, meter: null, levels: new Map(), needTap: false, sig: '',
+    };
+    const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection);
+    const send = (to, kind, sdp) => api('voice_signal', { body: { code, to, kind, sdp } }).catch(() => {});
+
+    // ---- one connection per other player
+    function closePeer(seat) {
+      const p = V.peers.get(seat);
+      if (!p) return;
+      clearTimeout(p.timer);
+      try { p.pc.close(); } catch { /* already closed */ }
+      p.audio.srcObject = null;
+      p.audio.remove();
+      if (p.src) try { p.src.disconnect(); } catch { /* ignore */ }
+      V.peers.delete(seat);
+      V.levels.delete(seat);
+    }
+
+    function newPeer(seat) {
+      const tries = V.peers.get(seat)?.tries || 0;
+      closePeer(seat);
+      const pc = new RTCPeerConnection({ iceServers: V.ice });
+      const audio = el('audio', { autoplay: true, playsinline: true, hidden: true });
+      audio.muted = V.mutedForMe.has(seat);
+      document.body.append(audio);
+      const p = { pc, audio, seat, state: 'connecting', tries, timer: null, src: null };
+      V.stream.getTracks().forEach(t => pc.addTrack(t, V.stream));
+      pc.ontrack = (e) => {
+        const st = e.streams[0] || new MediaStream([e.track]);
+        if (audio.srcObject !== st) {
+          audio.srcObject = st;
+          audio.play().catch(() => { V.needTap = true; paint(); });
+          meterAdd(seat, st, p);
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        const s = pc.connectionState;
+        if (s === 'connected') { p.state = 'connected'; p.tries = 0; clearTimeout(p.timer); }
+        else if (s === 'failed') { p.state = 'failed'; retryLater(seat, 1500); }
+        else if (s === 'disconnected') { p.state = 'connecting'; retryLater(seat, 8000); }
+        paint();
+      };
+      V.peers.set(seat, p);
+      retryLater(seat, 20000); // never came up: try again
+      return p;
+    }
+
+    /** Only the lower seat calls again, so the two phones never call each other at the same time. */
+    function retryLater(seat, ms) {
+      const p = V.peers.get(seat);
+      if (!p) return;
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        const q = V.peers.get(seat);
+        if (!V.on || !q || q.pc.connectionState === 'connected') return;
+        if (V.seat < seat && q.tries < 6) { q.tries++; call(seat); }
+      }, ms);
+    }
+
+    /** Wait until the phone has found its network addresses, so one message carries everything. */
+    function gathered(pc, ms = 2500) {
+      if (pc.iceGatheringState === 'complete') return Promise.resolve();
+      return new Promise((res) => {
+        const done = () => { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', check); res(); };
+        const check = () => { if (pc.iceGatheringState === 'complete') done(); };
+        const t = setTimeout(done, ms);
+        pc.addEventListener('icegatheringstatechange', check);
+      });
+    }
+
+    function call(seat) {
+      V.queue = V.queue.then(async () => {
+        if (!V.on) return;
+        const p = newPeer(seat);
+        await p.pc.setLocalDescription(await p.pc.createOffer());
+        await gathered(p.pc);
+        if (V.peers.get(seat) === p) await send(seat, 'offer', p.pc.localDescription.sdp);
+      }).catch(() => {});
+      pollNow();
+    }
+
+    function onSignal(s) {
+      V.queue = V.queue.then(async () => {
+        if (!V.on) return;
+        const old = V.peers.get(s.from);
+        if (s.kind === 'bye') { closePeer(s.from); return; }
+        if (s.kind === 'answer') {
+          if (old && old.pc.signalingState === 'have-local-offer') await old.pc.setRemoteDescription({ type: 'answer', sdp: s.sdp });
+          return;
+        }
+        // an offer. If we both called at once, the lower seat's call wins.
+        if (old && old.pc.signalingState === 'have-local-offer' && V.seat < s.from) return;
+        const p = newPeer(s.from);
+        await p.pc.setRemoteDescription({ type: 'offer', sdp: s.sdp });
+        await p.pc.setLocalDescription(await p.pc.createAnswer());
+        await gathered(p.pc);
+        if (V.peers.get(s.from) === p) await send(s.from, 'answer', p.pc.localDescription.sdp);
+      }).catch(() => {});
+    }
+
+    // ---- who is talking: a small level meter per voice
+    function meterAdd(seat, stream, p) {
+      if (!V.actx) return;
+      try {
+        const src = V.actx.createMediaStreamSource(stream);
+        const an = V.actx.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an);
+        if (p) p.src = src;
+        V.levels.set(seat, { an, buf: new Uint8Array(an.fftSize), on: false });
+      } catch { /* no meter, voice still works */ }
+    }
+    function meterTick() {
+      for (const [seat, m] of V.levels) {
+        m.an.getByteTimeDomainData(m.buf);
+        let sum = 0;
+        for (const x of m.buf) sum += (x - 128) * (x - 128);
+        const loud = Math.sqrt(sum / m.buf.length) > 6 && !(seat === V.seat && V.muted);
+        if (loud !== m.on) {
+          m.on = loud;
+          bar.querySelector(`[data-vseat="${seat}"]`)?.classList.toggle('is-speaking', loud);
+        }
+      }
+    }
+
+    // ---- join / leave / mute
+    async function join(btn) {
+      if (V.on || V.busy) return;
+      if (!supported) { toast(T('voice.unsupported')); return; }
+      V.busy = true;
+      paint(true);
+      try {
+        V.stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
+        });
+      } catch (ex) {
+        V.busy = false;
+        paint(true);
+        toast(T(ex && ex.name === 'NotFoundError' ? 'voice.no_mic' : 'voice.mic_blocked'));
+        return;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !V.actx) V.actx = new AC();
+        if (V.actx && V.actx.state === 'suspended') V.actx.resume();
+        const j = await api('voice_join', { body: { code, muted: false } });
+        V.on = true;
+        V.seat = j.seat;
+        V.ice = j.ice_servers;
+        V.muted = false;
+        V.members = j.members;
+        meterAdd(V.seat, V.stream, null);
+        V.meter = setInterval(meterTick, 150);
+        j.members.filter(m => m.seat !== V.seat).forEach(m => call(m.seat));
+        toast(T('voice.joined'));
+      } catch (ex) {
+        stopLocal();
+        toast(errText(ex));
+      } finally {
+        V.busy = false;
+        paint(true);
+        if (btn) bar.querySelector('[data-voice-mute]')?.focus();
+      }
+    }
+
+    function stopLocal() {
+      for (const seat of [...V.peers.keys()]) closePeer(seat);
+      if (V.stream) V.stream.getTracks().forEach(t => t.stop());
+      V.stream = null;
+      clearInterval(V.meter);
+      V.levels.clear();
+      V.on = false;
+      V.needTap = false;
+    }
+
+    async function leave() {
+      stopLocal();
+      paint(true);
+      try { await api('voice_leave', { body: { code } }); } catch { /* the server drops us after a while anyway */ }
+      pollNow();
+    }
+
+    function setMute(m) {
+      V.muted = m;
+      if (V.stream) V.stream.getAudioTracks().forEach(t => { t.enabled = !m; });
+      api('voice_mute', { body: { code, muted: m } }).catch(() => {});
+      const me = V.members.find(x => x.seat === V.seat);
+      if (me) me.muted = m;
+      paint(true);
+    }
+
+    function toggleForMe(seat) {
+      if (V.mutedForMe.has(seat)) V.mutedForMe.delete(seat); else V.mutedForMe.add(seat);
+      const p = V.peers.get(seat);
+      if (p) p.audio.muted = V.mutedForMe.has(seat);
+      paint(true);
+    }
+
+    function tapToHear() {
+      V.needTap = false;
+      for (const p of V.peers.values()) p.audio.play().catch(() => {});
+      if (V.actx && V.actx.state === 'suspended') V.actx.resume();
+      paint(true);
+    }
+
+    // ---- every poll
+    function onPoll(v) {
+      if (!v) { bar.hidden = true; if (V.on) stopLocal(); return; }
+      bar.hidden = false;
+      V.members = v.members;
+      if (V.on && !v.in_call && !V.busy) {
+        // the server dropped us (phone asleep too long): hang up cleanly, the player can join again
+        stopLocal();
+        toast(T('voice.dropped'));
+      }
+      if (V.on) {
+        v.signals.forEach(onSignal);
+        const here = new Set(v.members.map(m => m.seat));
+        for (const seat of [...V.peers.keys()]) if (!here.has(seat)) closePeer(seat);
+        const now = Date.now();
+        for (const m of v.members) {
+          if (m.seat === V.seat) continue;
+          if (!V.firstSeen.has(m.seat)) V.firstSeen.set(m.seat, now);
+          // someone is in the call but we never connected (their call got lost): the lower seat calls
+          if (!V.peers.has(m.seat) && V.seat < m.seat && now - V.firstSeen.get(m.seat) > 6000) call(m.seat);
+        }
+        for (const seat of [...V.firstSeen.keys()]) if (!here.has(seat)) V.firstSeen.delete(seat);
+      }
+      paint();
+    }
+
+    /** Poll faster while phones are still connecting. */
+    function fast() {
+      if (V.busy) return true;
+      if (!V.on) return false;
+      for (const p of V.peers.values()) if (p.pc.connectionState !== 'connected') return true;
+      return false;
+    }
+
+    // ---- the bar under the top bar
+    function paint(force) {
+      const others = V.members.filter(m => m.seat !== V.seat);
+      const state = s => { const p = V.peers.get(s); return p ? (p.pc.connectionState === 'connected' ? 'ok' : 'wait') : 'wait'; };
+      const sig = JSON.stringify([V.on, V.busy, V.muted, V.needTap, [...V.mutedForMe],
+        V.members.map(m => [m.seat, m.muted, nameOf(m.seat), V.on ? state(m.seat) : ''])]);
+      if (!force && sig === V.sig) return;
+      V.sig = sig;
+      const hadFocus = bar.contains(document.activeElement) && document.activeElement.dataset.vkey;
+      const chip = (m) => {
+        const me = m.seat === V.seat;
+        const name = me ? T('voice.you') : nameOf(m.seat);
+        const forMe = V.mutedForMe.has(m.seat);
+        const wait = V.on && !me && state(m.seat) === 'wait';
+        const label = me ? name : T(forMe ? 'voice.unmute_for_me' : 'voice.mute_for_me', { name });
+        return el(me || !V.on ? 'span' : 'button', {
+          class: 'vchip' + (m.muted ? ' is-muted' : '') + (forMe ? ' is-off' : '') + (wait ? ' is-wait' : ''),
+          'data-vseat': m.seat, 'data-vkey': 'p' + m.seat, type: me || !V.on ? null : 'button',
+          title: me || !V.on ? null : label, 'aria-label': me || !V.on ? null : label,
+          onclick: me || !V.on ? null : () => toggleForMe(m.seat),
+        },
+        el('span', { class: 'vchip-av', 'aria-hidden': 'true', text: (name || '?').slice(0, 1).toUpperCase() }),
+        el('span', { class: 'vchip-name', text: name }),
+        m.muted && el('span', { class: 'vchip-ico', title: T('voice.muted'), text: '🔇' }),
+        forMe && el('span', { class: 'vchip-ico', text: '🙉' }),
+        wait && el('span', { class: 'vchip-ico', title: T('voice.connecting'), text: '…' }));
+      };
+      const kids = [];
+      if (!V.on) {
+        kids.push(el('button', {
+          class: 'btn btn-sm btn-primary vbtn', type: 'button', 'data-vkey': 'join', disabled: V.busy || null,
+          onclick: e => join(e.currentTarget),
+        }, '🎙️ ', T(V.busy ? 'voice.connecting' : 'voice.join')));
+        kids.push(others.length
+          ? el('span', { class: 'vlist' }, el('span', { class: 'vcount', text: T('voice.in_call', { n: others.length }) }), others.map(chip))
+          : el('span', { class: 'vhint muted', text: T('voice.hint') }));
+      } else {
+        kids.push(el('button', {
+          class: 'btn btn-sm vbtn ' + (V.muted ? 'btn-danger vbtn-muted' : 'btn-ghost'), type: 'button',
+          'data-voice-mute': '', 'data-vkey': 'mute', 'aria-pressed': String(V.muted),
+          'aria-label': T(V.muted ? 'voice.unmute' : 'voice.mute'),
+          onclick: () => setMute(!V.muted),
+        }, V.muted ? '🔇 ' : '🎙️ ', T(V.muted ? 'voice.unmute' : 'voice.mute')));
+        kids.push(el('span', { class: 'vlist' }, [{ seat: V.seat, muted: V.muted }, ...others].map(chip)));
+        if (V.needTap) kids.push(el('button', { class: 'btn btn-sm btn-gold', type: 'button', 'data-vkey': 'tap', onclick: tapToHear }, '🔊 ', T('voice.tap_to_hear')));
+        kids.push(el('button', {
+          class: 'btn btn-sm btn-ghost vbtn-leave', type: 'button', 'data-vkey': 'leave', onclick: leave,
+          'aria-label': T('voice.leave'), title: T('voice.leave'),
+        }, '📵', el('span', { class: 'vleave-text', text: ' ' + T('voice.leave') })));
+      }
+      bar.replaceChildren(...kids);
+      for (const [seat, m] of V.levels) if (m.on) bar.querySelector(`[data-vseat="${seat}"]`)?.classList.add('is-speaking');
+      if (hadFocus) bar.querySelector(`[data-vkey="${hadFocus}"]`)?.focus();
+    }
+
+    // leaving the page: hang up so the others don't wait for the timeout
+    window.addEventListener('pagehide', () => {
+      if (!V.on) return;
+      const headers = { 'X-KG': '1', 'Content-Type': 'application/json' };
+      const tok = store.get('kg_token');
+      if (tok) headers['X-Player-Token'] = tok;
+      fetch('api.php?action=voice_leave', { method: 'POST', headers, body: JSON.stringify({ code }), keepalive: true, credentials: 'same-origin' }).catch(() => {});
+      stopLocal();
+    });
+
+    return { onPoll, fast, paint, leave, get on() { return V.on; } };
+  }
+
   // ------------------------------------------------------------ S3–S7 Room
   const ROLE_ICON = { raja: '👑', manthri: '📜', police: '🚓', kallan: '🦹' };
   const ROLE_PTS = { raja: 1000, manthri: 800, police: 100, kallan: 0 };
@@ -505,7 +821,7 @@
     setChat(false);
 
     // ---- polling
-    function interval() { return document.hidden ? 3000 : 1500; }
+    function interval() { return Voice.fast() ? 600 : (document.hidden ? 3000 : 1500); }
 
     function schedule(ms) {
       clearTimeout(S.timer);
@@ -525,6 +841,7 @@
           addMessages(j.messages);
           S.since = j.messages[j.messages.length - 1].id;
         }
+        Voice.onPoll(j.voice);
         const awayChanged = JSON.stringify(j.away) !== JSON.stringify(S.away);
         S.away = j.away;
         if (j.view) {
@@ -650,6 +967,7 @@
     $('#leave-btn').addEventListener('click', async () => {
       const playing = S.view && S.view.room.status === 'playing';
       if (!confirm(T(playing ? 'room.leave_q_playing' : 'room.leave_q'))) return;
+      if (Voice.on) await Voice.leave();
       try { await api('room_leave', { body: { code: S.code } }); } catch { /* leave anyway */ }
       location.href = 'index.php';
     });
@@ -731,6 +1049,20 @@
       document.body.append(t);
       setTimeout(() => t.remove(), 3500);
     }
+
+    // the voice bar sticks under the top bar; on wide screens the chat panel sits below both
+    if (window.ResizeObserver) {
+      const rootStyle = document.documentElement.style;
+      const ro = new ResizeObserver(() => {
+        rootStyle.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
+        rootStyle.setProperty('--voice-h', ($('#voice').hidden ? 0 : $('#voice').offsetHeight) + 'px');
+      });
+      [document.body, $('.topbar'), $('#voice')].forEach(n => ro.observe(n));
+    }
+    const Voice = makeVoice({
+      code: S.code, bar: $('#voice'), api, toast, pollNow,
+      nameOf: seat => (S.view ? nameOf(seat) : ''),
+    });
 
     // ---- rendering
     function nameOf(seat) {

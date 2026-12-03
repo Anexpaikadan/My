@@ -311,6 +311,7 @@ function room_leave(array $p, string $code): array
         if (!$rp || $rp['status'] === 'left') {
             return [];
         }
+        voice_drop($roomId, (int)$p['id']);
         if ($r['status'] === 'waiting') {
             q('DELETE FROM room_players WHERE id = ?', [$rp['id']]);
             sys_msg($roomId, 'sys.left', ['name' => $p['nickname']]);
@@ -487,6 +488,10 @@ function poll(array $p, string $code, int $since, int $clientVersion): array
     ];
     if ($clientVersion !== (int)$r['version']) {
         $out['view'] = build_view($r, $rp);
+    }
+    $voice = voice_poll($r, $p);
+    if ($voice !== null) {
+        $out['voice'] = $voice;
     }
     return $out;
 }

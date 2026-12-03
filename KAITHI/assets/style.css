@@ -660,3 +660,46 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-
 /* sound button in the home page corner */
 .corner-sound { position: fixed; top: calc(var(--s3) + env(safe-area-inset-top)); right: var(--s3); z-index: 20;
                 background: rgba(14, 20, 34, .8); backdrop-filter: blur(6px); }
+
+/* ---------------------------------------------------------------- voice chat bar (under the top bar) */
+.room-shell { grid-template-rows: auto auto 1fr; }
+.voice {
+  position: sticky; top: var(--topbar-h, 60px); z-index: 4;
+  display: flex; align-items: center; gap: var(--s2); flex-wrap: nowrap;
+  padding: var(--s2) var(--s4); min-width: 0;
+  background: rgba(18, 26, 42, .92); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.vbtn { flex: none; }
+.vbtn-muted { width: auto; }
+.vbtn-leave { flex: none; margin-left: auto; }
+.vlist { display: flex; align-items: center; gap: var(--s2); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.vlist::-webkit-scrollbar { display: none; }
+.vcount { flex: none; font-size: var(--fs-sm); color: var(--ink-2); }
+.vhint { font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vchip {
+  flex: none; display: inline-flex; align-items: center; gap: var(--s1);
+  min-height: 36px; padding: 2px var(--s2) 2px 2px; max-width: 140px;
+  font: inherit; font-size: var(--fs-sm); color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-pill);
+}
+button.vchip { cursor: pointer; }
+.vchip-av {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--brand); color: var(--brand-ink); font-weight: 700;
+  box-shadow: 0 0 0 2px transparent; transition: box-shadow .12s;
+}
+.vchip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vchip-ico { flex: none; font-size: .8rem; }
+.vchip.is-speaking .vchip-av { box-shadow: 0 0 0 3px var(--good), 0 0 12px var(--good); }
+.vchip.is-muted .vchip-av, .vchip.is-off .vchip-av { background: var(--surface); color: var(--ink-2); }
+.vchip.is-wait { opacity: .7; }
+@media (min-width: 900px) {
+  .voice { grid-column: 1 / -1; }
+  .chat { top: calc(var(--topbar-h, 60px) + var(--voice-h, 0px)); height: calc(100dvh - var(--topbar-h, 60px) - var(--voice-h, 0px)); }
+}
+@media (max-width: 480px) {
+  .voice { padding: var(--s2) var(--s3); }
+  .vleave-text { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .vchip-av { transition: none; } }

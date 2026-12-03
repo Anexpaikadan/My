@@ -24,6 +24,8 @@ page_head(t('room.code') . ' ' . $code, 'room', [], ['code' => $code]);
     <button id="leave-btn" class="btn btn-ghost btn-sm" type="button"><?= h(t('room.leave')) ?></button>
   </header>
 
+  <section id="voice" class="voice" aria-label="<?= h(t('voice.bar')) ?>" hidden></section>
+
   <main id="stage" class="stage" aria-live="polite">
     <div class="card skeleton" aria-hidden="true"></div>
     <div class="card skeleton short" aria-hidden="true"></div>

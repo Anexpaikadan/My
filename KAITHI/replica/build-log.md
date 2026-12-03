@@ -129,3 +129,25 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - Win/lose play at the end of every Rummy deal, Kazhutha round and Thaayam game, and at the final results of all games.
 - `assets/sounds/` + `sounds.json`: any slot can be swapped for a file the owner has rights to (first 4 s played).
 - Mute button on the home page corner and in the game top bar (shared, remembered per phone).
+
+## Voice chat / group call (2026-12-03)
+
+- **What**: a voice bar under the top bar of every private room, in the lobby and during all four games.
+  Join voice, Mute/Unmute, Leave voice, a chip per player with a green ring while they talk, a muted icon,
+  and tap a player to mute them just on your phone. Malayalam strings added (native review still needed).
+- **How**: WebRTC, phone to phone, one connection per pair (up to 8 players). No WebSocket or media server needed,
+  which suits Hostinger shared hosting: the phones' connection messages (offer/answer, ICE gathered first so one
+  message each) travel through `api.php` and the normal poll, which speeds up to 0.6 s while connecting.
+  Players are addressed by seat; player ids never reach the phones. Nothing is recorded; no audio touches the server.
+- **Rules**: whoever joins calls everyone already in; afterwards, if a connection fails or never comes up, the lower
+  seat calls again (so two phones never call each other at once). Leaving the voice, the room, or closing the page
+  sends a hang-up; a phone with no poll for 90 s is dropped.
+- **Open tables**: no voice with strangers (server refuses `voice_join`), in line with quick-chat-only.
+- **Migration** `migrations/004_voice.sql` (`voice_members`, `voice_signals`); `schema.sql` updated; cleanup cron clears old rows.
+- **Config**: `voice_enabled` (default on), `ice_servers` (default: free Google + Cloudflare STUN).
+- Tests: `tests/voice_api_test.py` (31), `tests/e2e/voice_e2e.js` (21: three Chromium browsers with fake microphones
+  connect, hear each other through the speaking ring, mute, mute-for-me, keep talking after the game starts,
+  leave, rejoin, page close hangs up, keyboard, no console errors). Ran here against MariaDB 10.11 + PHP 8.3.
+- **Harder than expected / still to check on real phones**: some mobile networks (CGNAT, strict firewalls) can't
+  connect phone to phone with STUN alone. Those calls need a TURN relay in `ice_servers`; without one, a pair
+  stays on "Connecting…". Test on two phones on different mobile networks (Jio + Airtel) before launch.
