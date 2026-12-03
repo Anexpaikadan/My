@@ -147,7 +147,8 @@ function thaayam_view(array $room, int $mySeat): ?array
     $sides = [];
     foreach ($st['side'] as $s => $side) {
         $sides[] = ['seat' => (int)$s, 'side' => $side, 'captured' => $st['captured'][$s],
-                    'home' => count(array_filter($st['pawns'][$s], fn($p) => $p === TH_CENTRE))];
+                    'home' => count(array_filter($st['pawns'][$s], fn($p) => $p === TH_CENTRE)),
+                    'path' => th_path($side)];   // the squares this side walks, so the client can hop a pawn along them
     }
     return [
         'id'          => (int)$round['id'],

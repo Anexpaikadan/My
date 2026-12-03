@@ -139,7 +139,46 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   check(await a.locator('.kp-stamp').count() === 1, 'the stamp stays on the board while the result shows');
   await a.screenshot({ path: path.join(SHOTS, 'K2-arrest-stamp-390.png') });
 
-  console.log('4. reduced motion');
+  console.log('4. Thaayam: the board builds in, the die nudges, a pawn hops square by square');
+  ({ code } = await a.api('room_create', { game: 'thaayam', max_players: 3, rounds: 1 }));
+  await b.api('room_join', { code });
+  for (const p of [a, b]) await p.goto(ROOT + 'room.php?r=' + code);
+  await a.locator('#stage .card').first().waitFor();
+  await a.waitForTimeout(800);
+  const rippled = watch(a, () => [...document.querySelectorAll('.th-board [data-k]')].filter(n => n.getAnimations().length).length >= 20, 9000);
+  await a.act('room_start', code);
+  check(await rippled, 'a new game: the board squares ripple in from the centre');
+  await a.locator('.th-board').waitFor();
+  await a.waitForTimeout(1500);
+  const thBySeat = async (seat) => { for (const p of [a, b]) if ((await p.view(code)).me.seat === seat) return p; };
+  let tv = await a.view(code);
+  const thrower = await thBySeat(tv.round.turn_seat);
+  check(await thrower.locator('.th-dice.is-mine').count() === 1, 'the die nudges the player whose throw it is');
+  check(await (thrower === a ? b : a).locator('.th-dice.is-mine').count() === 0, '...and not the other player');
+  // play until a pawn already on the board moves, then watch it hop on the other phone
+  let hopped = null;
+  for (let i = 0; i < 80 && hopped === null; i++) {
+    tv = await a.view(code);
+    if (!tv.round || tv.round.phase !== 'turns') break;
+    const p = await thBySeat(tv.round.turn_seat);
+    const pv = await p.view(code);
+    if (pv.round.stage === "roll") { const rr = await p.act("th_roll", code); if (!rr.ok) console.log("  roll", JSON.stringify(rr)); continue; }
+    const onBoard = pv.round.movable.find(m => pv.round.pawns.find(x => x.seat === pv.me.seat && x.i === m.i).pos >= 0 && m.to < 24);
+    const m = onBoard || pv.round.movable[0];
+    if (!m) { await p.act('th_roll', code); continue; }
+    if (onBoard) {
+      const other = p === a ? b : a;
+      const key = `p${pv.me.seat}-${m.i}`;
+      await other.waitForTimeout(600);
+      const w = watch(other, new Function(`return () => { const n = document.querySelector('[data-flip="${key}"]');
+        return n && n.getAnimations().some(an => an.effect.getKeyframes().length >= 3 && /translate/.test(an.effect.getKeyframes()[0].transform || '')); }`)(), 5000);
+      await p.act('th_move', code, { pawn: m.i });
+      hopped = await w;
+    } else await p.act('th_move', code, { pawn: m.i });
+  }
+  check(hopped === true, 'the other phone sees a Thaayam pawn hop square by square to where it lands');
+
+  console.log('5. reduced motion');
   const still = await player('Calm', { reducedMotion: 'reduce' });
   ({ code } = await a.api('room_create', { game: 'rummy', max_players: 3, rounds: 1 }));
   await still.api('room_join', { code });

@@ -1647,8 +1647,8 @@
         this.lastKey = key;
         if (first) return;                                      // opening the room: nothing just happened
         const l = r.last;
-        const hop = g === 'ludo' && l.from >= 0;
-        const steps = hop ? Math.max(1, Math.min(l.to, 55) - l.from) : 1;
+        const hop = l.from >= 0;                                    // Ludo and Thaayam pawns both hop square by square
+        const steps = hop ? Math.max(1, Math.min(l.to, g === 'ludo' ? 55 : 24) - l.from) : 1;
         const dur = calm.matches ? 0 : (hop ? Math.max(260, steps * 110) : 420);
         for (let i = 0; i < steps; i++) setTimeout(() => Sound.play('step'), calm.matches ? 0 : i * 110);
         const home = g === 'ludo' ? l.home : l.to === 24;
@@ -2250,6 +2250,41 @@
         }
       }, 620);
     }
+    // ---- dice-board motion (board animations step 4) ----------------
+    /** The Thaayam pawn that just moved: the squares it passed (the path comes from the server), in order. */
+    Motion.thaayamHop = function (prev, v) {
+      if (v.room.game !== 'thaayam' || !prev || !prev.round || !v.round) return null;
+      const l = v.round.last;
+      if (!l || l.pawn == null || l.from == null || l.from < 0 || JSON.stringify(l) === JSON.stringify(prev.round.last)) return null;
+      const sd = v.round.sides.find(x => x.seat === l.seat);
+      const mine = v.round.sides.find(x => x.seat === v.me.seat);
+      if (!sd || !sd.path) return null;
+      const turnBy = mine ? mine.side : 0;
+      const cells = [];
+      for (let pos = l.from + 1; pos <= Math.min(l.to, 23); pos++) {
+        const cell = stage.querySelector(`.th-board [data-k="${thTurn(sd.path[pos], turnBy).join(',')}"]`);
+        if (cell) cells.push(cell);
+      }
+      return cells.length ? { key: `p${l.seat}-${l.pawn}`, cells } : null;
+    };
+    /** A new game on a dice board: the squares ripple out from the centre, then the pawns drop into place. */
+    function boardBuild() {
+      const board = stage.querySelector('.ld-board, .th-board');
+      if (!board) return;
+      const size = board.classList.contains('ld-board') ? 15 : 5;
+      const mid = (size - 1) / 2;
+      board.querySelectorAll('[data-k]').forEach(n => {
+        const [r, c] = n.dataset.k.split(',').map(Number);
+        const d = Math.abs(r - mid) + Math.abs(c - mid);
+        n.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }],
+          { duration: 300, delay: 80 + d * (size > 5 ? 22 : 60), easing: EASE, fill: 'backwards' });
+      });
+      const last = 80 + mid * 2 * (size > 5 ? 22 : 60);
+      stage.querySelectorAll('[data-flip^="p"]').forEach((n, i) => n.animate(
+        [{ opacity: 0, transform: 'translateY(-26px) scale(1.4)' }, { opacity: 1, transform: 'translateY(2px) scale(.95)', offset: .75 }, { transform: 'none' }],
+        { duration: 380, delay: last + i * 40, easing: 'ease-out', fill: 'backwards' }));
+    }
+
     Motion.boardIn = function (v, prev) {
       const pr = prev && prev.round;
       if (v.room.game === 'kallan_police' && pr && v.round && pr.no === v.round.no && pr.phase === 'guess' && v.round.phase === 'scored') kpReveal(v);
@@ -2259,6 +2294,7 @@
       if (g === 'rummy') dealFrom(stage.querySelectorAll('.hand .pc'), '.rm-deck');
       else if (g === 'kazhutha') dealFrom(stage.querySelectorAll('.kz-hand .pc'), '.kz-table');
       else if (g === 'kallan_police') dealChits(v);
+      else if (g === 'ludo' || g === 'thaayam') boardBuild();
     };
     /** Where a card that left the table went: Kazhutha tricks are thrown away, or picked up by whoever was cut. */
     Motion.exitTo = function (key, v, prev) {
@@ -2321,7 +2357,7 @@
 
       // dice
       const shownRoll = r.roll ?? (r.last ? r.last.roll : null);
-      const dice = el('section', { class: 'card th-dice' },
+      const dice = el('section', { class: 'card th-dice' + (myTurn && r.stage === 'roll' ? ' is-mine' : '') },
         dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
           class: 'btn btn-primary btn-lg', type: 'button', 'data-sfx': 'dice', onclick: (e) => act('th_roll', {}, e.currentTarget),
@@ -2349,9 +2385,9 @@
             thPawn(sideOf[pw.seat], { 'data-flip': `p${pw.seat}-${pw.i}`, title: T('th.pawn', { name: nameOf(pw.seat) }) })));
           const label = T('th.cell', { r: row + 1, c: col + 1 });
           board.append(movable.has(key)
-            ? el('button', { class: cls, type: 'button', role: 'gridcell', 'aria-label': `${label}: ${T('th.move_here')}`,
+            ? el('button', { class: cls, 'data-k': key, type: 'button', role: 'gridcell', 'aria-label': `${label}: ${T('th.move_here')}`,
               onclick: (e) => act('th_move', { pawn: movable.get(key) }, e.currentTarget) }, dots)
-            : el('div', { class: cls, role: 'gridcell', 'aria-label': label }, dots,
+            : el('div', { class: cls, 'data-k': key, role: 'gridcell', 'aria-label': label }, dots,
               key === '2,2' && el('span', { class: 'th-home-count' }, r.sides.map(sd =>
                 sd.home ? el('span', { class: `th-dot th-p${sd.side} th-count`, text: sd.home }) : null))));
         }
@@ -2437,7 +2473,7 @@
 
       // dice
       const shownRoll = r.roll ?? (r.last ? r.last.roll : null);
-      const dice = (el('section', { class: 'card th-dice ld-dice' },
+      const dice = (el('section', { class: 'card th-dice ld-dice' + (myTurn && r.stage === 'roll' ? ' is-mine' : '') },
         dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
           class: 'btn btn-primary btn-lg', type: 'button', 'data-sfx': 'dice', onclick: (e) => act('ld_roll', {}, e.currentTarget),
