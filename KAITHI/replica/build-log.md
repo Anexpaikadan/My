@@ -281,3 +281,13 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - the first tap plays the 1.26 s recording with no synth;
   - opening and closing the sheet play the 0.25 s pop.
 - `ASSET_VERSION` is 27.
+
+## v28: pizzicato music
+
+- **Pizzicato music:** all five tunes (opening, win, lose, start, caught) now use the pizzicato (plucked strings) versions of the same Kenney CC0 jingles, at the owner's request.
+  - Size: 59 KB, down from 72 KB.
+  - Their hashes match the pack's manifest.
+- **Descriptions corrected:** the steel drums' octave overtones had confused the earlier pitch reading. Read from the clean pizzicato notes:
+  - caught is a two-note leap up (a "gotcha!"), not a falling sting;
+  - the opening tune dips, then lifts.
+- `ASSET_VERSION` is 28.

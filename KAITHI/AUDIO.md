@@ -64,11 +64,11 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 
 | File | Pack | Original file | Max length | Peak | Raw bytes | Shipped bytes |
 |---|---|---|---|---|---|---|
-| `win.mp3` | Kenney Short Music Jingles | `jingles_STEEL02.ogg` | 3 s | -2 dB | 21,919 | 17,599 |
-| `lose.mp3` | Kenney Short Music Jingles | `jingles_STEEL07.ogg` | 3 s | -3 dB | 22,460 | 19,480 |
-| `start.mp3` | Kenney Short Music Jingles | `jingles_STEEL10.ogg` | 3 s | -3 dB | 16,151 | 11,643 |
-| `caught.mp3` | Kenney Short Music Jingles | `jingles_STEEL04.ogg` | 3 s | -2 dB | 14,951 | 11,643 |
-| `opening.mp3` | Kenney Short Music Jingles | `jingles_STEEL12.ogg` | 3 s | -3 dB | 18,971 | 16,031 |
+| `win.mp3` | Kenney Short Music Jingles | `jingles_PIZZA02.ogg` | 3 s | -2 dB | 16,360 | 12,270 |
+| `lose.mp3` | Kenney Short Music Jingles | `jingles_PIZZA07.ogg` | 3 s | -2 dB | 19,137 | 16,658 |
+| `start.mp3` | Kenney Short Music Jingles | `jingles_PIZZA10.ogg` | 3 s | -2 dB | 14,004 | 10,389 |
+| `caught.mp3` | Kenney Short Music Jingles | `jingles_PIZZA04.ogg` | 3 s | -2 dB | 11,052 | 7,568 |
+| `opening.mp3` | Kenney Short Music Jingles | `jingles_PIZZA12.ogg` | 3 s | -3 dB | 15,969 | 12,583 |
 
 ## How the game plays them (`Sound` in `assets/app.js`)
 
@@ -81,16 +81,16 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 - **Hidden tab:** audio pauses when the tab is hidden.
 - **Fallback:** until a file has decoded, a short synth tone plays in its place.
 - **Music:** the opening, win, lose, start and caught tunes are recorded tunes from Kenney's **Short Music Jingles** pack (CC0).
-  All five are steel-drum versions, so they sound like one set. We picked them by pitch analysis:
-  - win: tune 02, rises in a major key;
-  - lose: tune 07, falls in a minor key;
-  - start: tune 10, a quick run up D–E–F♯ that lands on G;
-  - caught: tune 04, a three-note drop of about nine semitones, the "busted!" sting;
-  - opening: tune 12, a gentle rising five-note welcome.
-    It plays on the first tap of a visit, which is also when the files start loading.
-    So the game is asked for it first and waits up to 1.5 s for it; if it still hasn't arrived, the synth stand-in plays.
-  - They play at their true pitch, without the ±4% change the effects get.
-  - The old synth tunes play only until the files have loaded.
+  All five are pizzicato (plucked strings) versions, so they sound like one set.
+  The notes below were read from the files by pitch analysis:
+  - win: tune 02, a whole-tone run up C–D–E–F♯–G♯–A♯;
+  - lose: tune 07, a slow chromatic fall F–E–E♭–D;
+  - start: tune 10, a quick climb D–E–F♯–G;
+  - caught: tune 04, a two-note leap up A → F♯, a "gotcha!";
+  - opening: tune 12, D–C♯–B♭, then up to F–E.
+  - The opening tune plays on the first tap of a visit, which is also when the files start loading.
+    So it is asked for first, and the first tap waits up to 1.5 s for it; if it still hasn't arrived, the synth stand-in plays.
+  - All five play at their true pitch, without the ±4% change the effects get.
 - **No synth themes left:** every theme is recorded; the synth versions are only stand-ins until the files load.
 - **Owner override:** a file listed in `assets/sounds/sounds.json` replaces any theme, the win and lose tunes included.
 
