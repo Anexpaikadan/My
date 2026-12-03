@@ -14,7 +14,10 @@ $GAMES = [
 page_head(t('app.title'), 'home');
 ?>
 <script>/* splash once per visit, decided before the first paint so the menu never flashes */
-try { if (!sessionStorage.getItem('kg_splash') && !/[?&]go=/.test(location.search)) document.documentElement.classList.add('show-splash'); } catch (e) { /* private mode: no splash */ }</script>
+try { if (!sessionStorage.getItem('kg_splash') && !/[?&]go=/.test(location.search)) document.documentElement.classList.add('show-splash'); } catch (e) { /* private mode: no splash */ }
+/* the menu builds itself in (step 2); if app.js never starts, show it anyway */
+document.documentElement.classList.add('home-anim');
+setTimeout(function () { document.body.classList.add('home-in'); }, 2500);</script>
 <button id="splash" class="splash" type="button" data-sfx="none" aria-label="<?= h(t('splash.tap')) ?>">
   <span class="sp-icons" aria-hidden="true">
     <?php $i = 0; foreach (array_keys($GAMES) as $g): ?>
@@ -45,8 +48,8 @@ try { if (!sessionStorage.getItem('kg_splash') && !/[?&]go=/.test(location.searc
     <h2 class="home-pick" id="pick-title"><?= h(t('home.pick')) ?></h2>
     <p id="online-hint" class="notice" hidden><?= icon('world') ?> <?= h(t('home.pick_online')) ?></p>
     <div class="game-grid" role="group" aria-labelledby="pick-title">
-      <?php foreach ($GAMES as $g => $info): ?>
-        <button class="game-tile gt-<?= h($g) ?>" type="button" data-game="<?= h($g) ?>" aria-haspopup="dialog">
+      <?php $n = 0; foreach ($GAMES as $g => $info): ?>
+        <button class="game-tile gt-<?= h($g) ?>" type="button" data-game="<?= h($g) ?>" aria-haspopup="dialog" style="--i: <?= $n++ ?>">
           <span class="gt-icon"><?= icon('game-' . $g) ?></span>
           <span class="gt-text">
             <strong class="gt-name"><?= h(t('game.' . $g)) ?></strong>

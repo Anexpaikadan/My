@@ -1185,3 +1185,31 @@ html.show-splash .splash:focus-visible .sp-tap { outline: 3px solid var(--ink); 
 @keyframes sp-drop { from { opacity: 0; transform: translateY(-70px) rotate(-10deg); } }
 @keyframes sp-line { from { border-bottom-color: transparent; } }
 @keyframes sp-pulse { 50% { transform: scale(1.06); box-shadow: 0 4px 0 #a86c14, 0 0 40px rgba(242, 165, 58, .55); } }
+
+/* ================================================================ step 2: the game menu builds itself in
+   html.home-anim (inline script) holds the pieces at their first frame; body.home-in (after the splash) runs them.
+   Tiles have a pressable 3D edge in their own colour. Keyframes use the separate translate/scale/rotate
+   properties, so they never fight transform (centring, hover, press). */
+.game-tile { box-shadow: 0 4px 0 color-mix(in srgb, var(--g) 40%, #05070c), var(--shadow); }
+.game-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--g) 40%, #05070c), var(--shadow); }
+@media (prefers-reduced-motion: no-preference) {
+  html.home-anim .home .hero,
+  html.home-anim .home .home-pick,
+  html.home-anim .game-tile,
+  html.home-anim .corner-sound,
+  html.home-anim .tabbar { animation-play-state: paused; }
+  html.home-anim .home .hero { animation: menu-drop 460ms cubic-bezier(.3, 1.4, .5, 1) both; }
+  html.home-anim .home .home-pick { animation: fade-in 300ms ease 180ms both; }
+  html.home-anim .game-tile { animation: tile-in 420ms cubic-bezier(.3, 1.45, .5, 1) both; animation-delay: calc(220ms + var(--i, 0) * 60ms); }
+  html.home-anim .corner-sound { animation: fade-in 300ms ease 400ms both; }
+  html.home-anim .tabbar { animation: bar-up 380ms var(--ease) 300ms both; }
+  body.home-in .home .hero, body.home-in .home .home-pick, body.home-in .game-tile,
+  body.home-in .corner-sound, body.home-in .tabbar { animation-play-state: running; }
+  /* idle life: each game's icon bobs on its own beat once the menu has landed */
+  body.home-in .gt-icon { animation: icon-bob 2.6s ease-in-out infinite alternate; animation-delay: calc(900ms + var(--i, 0) * 230ms); }
+  .game-tile:active .gt-icon { animation-play-state: paused; }
+}
+@keyframes menu-drop { from { opacity: 0; translate: 0 -28px; scale: .92; } }
+@keyframes tile-in { from { opacity: 0; translate: 0 26px; scale: .86; } }
+@keyframes bar-up { from { translate: 0 110%; } }
+@keyframes icon-bob { to { translate: 0 -4px; rotate: -3deg; } }
