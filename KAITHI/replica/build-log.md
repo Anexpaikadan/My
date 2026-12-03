@@ -1,0 +1,131 @@
+# Build log
+
+| screen | date | status | missing | harder than expected |
+| --- | --- | --- | --- | --- |
+| Shell (config, db, schema, api router, tokens) | 2026-12-03 | done | | |
+| S1 Home | 2026-12-03 | done | | |
+| S2 Join | 2026-12-03 | done | | |
+| S3 Lobby | 2026-12-03 | done | | |
+| S4 Kallan-Police table | 2026-12-03 | done | | |
+| S5 Round result | 2026-12-03 | done | | |
+| S6 Rummy table | 2026-12-03 | partial | real drag-and-drop (tap-to-group instead) | scoring losers fairly: needed a solver for the best arrangement |
+| S7 Final results | 2026-12-03 | done | | |
+| Step 4 polish: Malayalam, sounds, chat drawer, preview image | 2026-12-03 | done | Malayalam review by a native speaker | system chat lines had to become message keys so each player reads them in their own language |
+
+## Tests (all passing, MariaDB 10.11 + PHP 8.5 via XAMPP)
+
+- `php tests/rummy_rules_test.php` — 51 checks: decks, card values, pure/impure sequences
+  (ace low/high, no wrap, wild card in its own place stays pure), sets (no duplicate suits from 2 decks,
+  max 4), declare rules, loser scoring, 80 cap, solver uses every card once, solver speed.
+- `python tests/api_test.py` — 58 checks for Kallan-Police (see earlier notes).
+- `python tests/rummy_api_test.py` — 40 checks: deal, hands hidden from others, turn order,
+  double-tap discard, no joker from the open pile, valid show, wrong show (80), first drop (20),
+  last player in wins, timeouts auto-play then drop on the 2nd miss (40), leaving = drop,
+  3 deals then lowest total wins.
+
+Browser: played Rummy at 1440px and 375px: draw from deck and open pile, select + group,
+live labels (pure / sequence / set), declare, deal result with all hands, final ranking, rematch.
+
+## Rummy rule choices (worth a look)
+
+- **Decks**: 2 players use 1 deck + 1 joker; 3–6 use 2 decks + 2 jokers. The plan said 1 deck for up
+  to 4, but 4 × 13 = 52 cards leaves nothing for the deck and open pile.
+- **Cut card**: one card is cut and shown; it stays out of play. If it is a printed joker, aces are wild.
+- **Jokers can't be taken from the open pile.**
+- **Losers don't arrange their cards** after someone declares. The server finds each loser's best
+  arrangement and charges that (ungrouped cards if they have 2 sequences incl. a pure one, otherwise
+  all cards; max 80). Faster and fairer for a phone game.
+- **Wrong show** = 80 and out of the deal; the others keep playing.
+- **Timeout**: first miss, the server takes a card and throws it back; second miss in a row = drop.
+- **Arranging is per browser**: your groups are saved on your phone for that deal. Only the declare
+  sends them to the server.
+
+## Bugs found and fixed while testing
+
+- `hidden` didn't hide fieldsets on the home page (a CSS rule overrode it).
+- Native `confirm()` popups are swallowed by some in-app browsers: Declare and Drop now use
+  tap-again-to-confirm.
+- Saved card groups leaked into the next game after a rematch (keyed by deal number, now by deal id).
+- A stray "0" in the deal result (`length && …` in JS).
+
+## Notes
+
+- The PHP built-in server handles one request at a time, so the concurrency tests there are sequential.
+  Re-run the tests on Hostinger staging.
+- Test gotcha: the MySQL CLI uses local time (Asia/Riyadh); the app uses UTC. Use `UTC_TIMESTAMP()`.
+
+## Step 4 notes
+
+- **Language**: cookie `kg_lang` (en / ml). All words live in `lib/strings.php`; pages render them on the
+  server and the same dictionary is handed to the browser. System chat lines are stored as
+  `{"k": key, "p": values}`, so two players in the same room can use different languages.
+  Older plain-text lines still show as they are.
+- **Errors**: English shows the server's own message; Malayalam looks the error code up in `err.*`.
+- **Sounds**: Web Audio tones, nothing to download. They only start after the first tap (browser rule).
+  Mute is remembered per phone. Phones that support it also buzz when it is your turn.
+- **Chat on phones**: a bar at the bottom with the latest line and an unread count; tap to open.
+- **Preview image**: `php -d extension=gd tools/make_og.php` rebuilds `assets/og.png`. English text
+  only, because GD cannot shape Malayalam script.
+
+## Name: KAITHI (2026-12-03)
+
+- Brand is **KAITHI** (കൈതി, "prisoner"), written in capitals in English letters in both languages.
+  Fits the Kallan-Police theme. Changed in `lib/strings.php` (`app.title`, `app.title_local`, share texts),
+  the home page wordmark (gold kasavu double stripe) and `assets/og.png`.
+- Before launch: "Kaithi" is also a well-known 2019 Tamil film. Check trademarks in classes 9 and 41 (IP India, SAIP),
+  the domain and social handles. Store titles max 30 characters, e.g. "KAITHI: Kerala Card Games" (25).
+- Naming research notes (Malayalam word bank, naming checklist) are in `research_notes/Kerala game app names/`.
+
+## Night theme (2026-12-03)
+
+- Original "one night" look inspired by the mood of a night chase, not by any film's artwork:
+  midnight blue background, sodium-streetlight amber (brand), kasavu gold stripes, police red/blue.
+- Always dark (`color-scheme: dark`). Streetlight glow + distant siren glow behind every page,
+  a red/blue light bar under the top bar, and the "your turn" banner flashes red/blue
+  (off when the phone asks for reduced motion).
+- Every text/background pair checked at 4.5:1 or better (WhatsApp green darkened to #187a42 for 5.4:1).
+- `assets/og.png` rebuilt in the same night style.
+
+## More games + play online (2026-12-03)
+
+- **Kazhutha** (`lib/kazhutha_rules.php`, `lib/kazhutha.php`) and **Thaayam** (`lib/thaayam_rules.php`, `lib/thaayam.php`),
+  sharing round/turn/timer helpers in `lib/games.php`. State in the new `game_states` table.
+- **Play online now**: `quick_match` seats you at the oldest open table for the game (or opens one).
+  Open tables start when full, or 30 s after the last join once the minimum is in.
+  Strangers can only send 8 ready-made phrases and 7 emoji (server-enforced), shown in each player's language.
+- Players who leave a running Kazhutha/Thaayam game get 3-second auto-moves so the table keeps going.
+- Migration `migrations/002_more_games.sql` (enum, `is_public`, 2–8 players, `game_states`); `schema.sql` updated.
+- Tests: `tests/new_games_rules_test.php` (64), `tests/new_games_api_test.py` (32). All suites: 245 checks passing.
+- Browser: Kazhutha on an open table with 2 scripted players (auto-start, A♠ lead, follow, greyed cards, quick chat),
+  Thaayam at 375 px (board turned to your side, safe crosses, glowing movable pawns, throw again on 6).
+- Thaayam house rules vary a lot across Kerala; this is one common version. Easy to adjust in `thaayam_rules.php`.
+
+## Installable app, notifications, developer page (2026-12-03)
+
+- **App icon**: original artwork (gold handcuff "K", chain, midnight blue) by `tools/make_icons.php`. The film fan-art
+  the user supplied was not used: it is another artist's work showing a real actor and the film's logo.
+- **Installable (PWA)**: `manifest.webmanifest`, `sw.php` (cache name follows the published version), `offline.html`.
+  Install popup (Android: real Install button; iPhone: Add-to-Home-Screen steps), then a notifications popup.
+- **Notifications**: inbox per player (Alerts tab), web push without payload (the service worker fetches the text),
+  VAPID ES256 signing with OpenSSL only (`lib/push.php`), push hosts allow-listed. Sent for: your turn (when away),
+  game started, developer broadcasts, new version.
+- **Developer page** `admin.php`: login (signed HttpOnly cookie, 5 tries per 15 min), stats, app link + QR + WhatsApp,
+  releases (version, notes, optional .apk checked as a real zip), Publish shows "Update now" everywhere, broadcast,
+  add/remove developers. Website code is deliberately not uploadable from the page.
+- **Game-app UI**: bottom tab bar (Play / Online / Alerts / Get app), game tiles, bottom sheets, press feedback,
+  short vibration on taps, page transitions, every link a button.
+- Figma: the connector in this session exposed no design tools, so the redesign was done in code.
+- Tests: `tests/push_test.php` (17), `tests/app_admin_api_test.py` (54). All 7 suites: 316 checks passing.
+- Not testable here: real push delivery (the in-app browser blocks the permission) and the native install prompt.
+  Test both on a phone against the live HTTPS site.
+
+## Sound themes (2026-12-03)
+
+- The user supplied six film songs/BGMs (Kaithi theme and BGM, Pushpa "Oo Bolega", Jailer mashup and others) to use
+  as 4-second sounds. Not used: they are commercial music owned by composers and labels; short clips are still copying.
+- Instead: original themes synthesised in the browser (`Sound` in assets/app.js), each hard-stopped at 4 seconds:
+  `open` (first tap after opening: night-chase bass, brass, siren), `start` (game starts), `win` (winner's phone:
+  chenda roll + fanfare), `lose` (losers' phones: falling comic trombone), `caught` (Police catches the Kallan).
+- Win/lose play at the end of every Rummy deal, Kazhutha round and Thaayam game, and at the final results of all games.
+- `assets/sounds/` + `sounds.json`: any slot can be swapped for a file the owner has rights to (first 4 s played).
+- Mute button on the home page corner and in the game top bar (shared, remembered per phone).

@@ -1,0 +1,45 @@
+id,area,feature,priority,clone,notes
+F01,rooms,Create room with game + rounds,must,yes,KP 5/10 rounds; Rummy 2-6 players and 1/3/5 deals
+F02,rooms,Room code (6 chars; no 0/O/1/I),must,yes,
+F03,rooms,Share on WhatsApp link,must,yes,wa.me link + navigator.share + copy link
+F04,rooms,Join page with seats taken and OG preview tags,must,yes,assets/og.png 1200x630 (tools/make_og.php); title/description follow the viewer's language
+F05,rooms,Guest nickname with token cookie + localStorage,must,yes,
+F06,rooms,Live lobby player list,must,yes,
+F07,rooms,Auto-start when full,must,yes,
+F08,rooms,Host start early,must,yes,Rummy can start with 2+; KP needs exactly 4
+F09,rooms,Leave / rejoin same seat,must,yes,host passes to next seat in lobby
+F10,rooms,Away status after 30s,must,yes,computed from last_seen; sent on every poll
+F11,rooms,Rematch same room,must,yes,
+F12,rooms,Cleanup cron,must,yes,cron/cleanup.php; needs Hostinger cron set up
+F13,chat,Chat with polling,must,yes,
+F14,chat,Emoji quick reactions,should,yes,sent as chat lines
+F15,chat,Chat rate limit 1/s + 500 chars,must,yes,
+F16,kp,Deal 4 chits with fair shuffle,must,yes,random_int Fisher-Yates
+F17,kp,Raja and Police revealed,must,yes,
+F18,kp,Police guess + scoring + swap on wrong,must,yes,
+F19,kp,30s guess timer with random auto-guess,must,yes,lazy on poll
+F20,kp,Round result + next-round countdown (S5),must,yes,7s
+F21,kp,5 / 10 rounds + final results (S7),must,yes,
+F22,kp,Chit flip animation,should,yes,respects reduced motion
+F23,kp,Share result to WhatsApp,should,yes,
+F24,security,Hidden chits never sent to other players,must,yes,tested
+F25,security,Idempotent actions (action_id),must,yes,tested
+F26,security,Last-seat race,must,yes,row lock + unique seat; tested
+F27,security,Rate limit room_info / join / create,must,yes,file-based per IP
+F28,rummy,Deck + deal + wild joker,must,yes,2 players: 1 deck; 3-6 players: 2 decks (plan said 1 deck up to 4 - not enough cards for 4x13)
+F29,rummy,Draw / discard with turn timer,must,yes,30s; timeout auto-plays; 2 misses in a row = drop
+F30,rummy,Drag-to-group hand (S6),must,partial,tap to select + Group button instead of drag (works with touch and keyboard); sort by suit; live meld labels
+F31,rummy,Declare validation + scoring + drops,must,yes,losers auto-scored with their best arrangement; wrong show 80; first/middle drop 20/40
+F32,extras,Malayalam / English toggle,should,yes,every page + chat system lines + error messages; Malayalam needs a native speaker's review
+F33,extras,Sounds,should,yes,made in the browser (no audio files); your turn / flip / card / chat / last-5s tick / win; mute button; vibrate on your turn
+F34,extras,Installable PWA,could,no,
+F35,extras,Spectator mode,could,no,
+F36,rummy,Deal result with everyone's hands,should,yes,
+F37,rummy,Lowest total wins final ranking,must,yes,
+F38,rummy,Leaving mid-deal counts as a drop,should,yes,
+F39,chat,Chat drawer on phones with unread badge,should,yes,side panel on wide screens
+F40,games,Kazhutha (Donkey) 3-8 players,should,yes,A-spades lead; follow suit; cut = highest of the suit picks up; last with cards is the donkey; fewest donkey points wins
+F41,games,Thaayam dice board game 2-4 players,should,yes,5x5 board; 1 to come out; 1/5/6 or capture = throw again; capture before inner ring; exact throw to centre
+F42,online,Play online now (quick match),should,yes,joins the oldest open table for the game or opens one; starts when full or 30s after the last join
+F43,online,Safe chat with strangers,must,yes,open tables allow only 8 ready-made phrases and 7 emoji; enforced on the server
+F44,online,Block / report players,could,no,not needed while open-table chat is phrases only; revisit if free text is ever allowed

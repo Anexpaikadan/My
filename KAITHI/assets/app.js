@@ -1,0 +1,1337 @@
+/* Kerala Chat-Room Games — browser client. Plain JS, no build step. */
+(() => {
+  'use strict';
+
+  // ------------------------------------------------------------ helpers
+  const $ = (sel, root = document) => root.querySelector(sel);
+
+  /** Build DOM safely. User text always goes in as text nodes, never HTML. */
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) {
+      if (c == null || c === false) continue;
+      n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return n;
+  }
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  };
+
+  // ------------------------------------------------------------ language
+  const I18N = window.KG_I18N || { lang: 'en', s: {} };
+
+  /** Translate a key, filling {placeholders}. */
+  function T(key, p = {}) {
+    const s = I18N.s[key];
+    if (s == null) return key;
+    return s.replace(/\{(\w+)\}/g, (m, k) => (p[k] != null ? String(p[k]) : m));
+  }
+
+  /** Like T, but placeholders may be DOM nodes (a bold name, a live countdown). Returns a list for el(). */
+  function TN(key, p = {}) {
+    const s = I18N.s[key] ?? key;
+    const out = [];
+    let last = 0;
+    s.replace(/\{(\w+)\}/g, (m, k, idx) => {
+      out.push(s.slice(last, idx));
+      out.push(p[k] != null ? p[k] : m);
+      last = idx + m.length;
+      return m;
+    });
+    out.push(s.slice(last));
+    return out.filter(x => x !== '');
+  }
+
+  function errText(ex) {
+    if (I18N.lang !== 'en' && I18N.s['err.' + ex.code]) return T('err.' + ex.code);
+    return ex.message;
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set-lang]');
+    if (!b) return;
+    const path = location.pathname.replace(/[^/]*$/, '');
+    document.cookie = `kg_lang=${b.dataset.setLang}; path=${path}; max-age=31536000; samesite=lax`;
+    location.reload();
+  });
+
+  // ------------------------------------------------------------ sound
+  // Everything is synthesised in the browser: original short themes, no audio files needed.
+  // A slot can be swapped for your own sound file (one you own or have a licence for) by listing it in
+  // assets/sounds/sounds.json, e.g. {"win": "my-win.mp3"}. Every theme stops after 4 seconds.
+  const Sound = (() => {
+    const MAX = 4;
+    let ctx = null;
+    let master = null;
+    let noiseBuf = null;
+    let bus = null;          // the theme playing now, so a new one can cut it
+    let fileAudio = null;
+    let on = store.get('kg_sound') !== 'off';
+    let files = {};
+    fetch('assets/sounds/sounds.json', { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : {})).then(j => { files = j && typeof j === 'object' ? j : {}; }).catch(() => {});
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.9;
+        master.connect(ctx.destination);
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+
+    // ---- building blocks
+    const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+    function voice(out, t0, dur, { type = 'sine', f = 440, f2 = null, vol = 0.1, attack = 0.01, release = 0.08, lp = null, lp2 = null, vib = 0 } = {}) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t0);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      if (vib) {
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.value = 6;
+        depth.gain.value = vib;
+        lfo.connect(depth).connect(o.frequency);
+        lfo.start(t0);
+        lfo.stop(t0 + dur + 0.1);
+      }
+      let node = o;
+      if (lp) {
+        const fl = ctx.createBiquadFilter();
+        fl.type = 'lowpass';
+        fl.frequency.setValueAtTime(lp, t0);
+        if (lp2) fl.frequency.exponentialRampToValueAtTime(lp2, t0 + dur);
+        node.connect(fl);
+        node = fl;
+      }
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
+      g.gain.setValueAtTime(vol, Math.max(t0 + attack, t0 + dur - release));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      node.connect(g).connect(out);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    }
+    function noise(out, t0, dur, { vol = 0.05, type = 'bandpass', f = 1000, f2 = null, q = 1 } = {}) {
+      const s = ctx.createBufferSource();
+      s.buffer = noiseBuf;
+      const fl = ctx.createBiquadFilter();
+      fl.type = type;
+      fl.frequency.setValueAtTime(f, t0);
+      if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      fl.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      s.connect(fl).connect(g).connect(out);
+      s.start(t0);
+      s.stop(t0 + dur + 0.02);
+    }
+    const kick = (out, t, vol = 0.55) => voice(out, t, 0.28, { f: 140, f2: 42, vol, attack: 0.003, release: 0.22 });
+    const brass = (out, t, notes, dur, vol = 0.05, bright = 1800) =>
+      notes.forEach(m => voice(out, t, dur, { type: 'sawtooth', f: mtof(m), vol, attack: 0.02, release: 0.12, lp: bright, lp2: bright * 0.5 }));
+
+    // ---- the themes (original compositions), each under 4 seconds
+    const THEMES = {
+      // App opens: a night chase. Pulsing D-minor bass, brass hits, hi-hats, a siren rising at the end.
+      open(out, t) {
+        const step = 60 / 140 / 2;
+        const bass = [38, 38, 38, 41, 38, 38, 36, 38, 38, 38, 38, 41, 43, 41, 40, 38];
+        bass.forEach((m, i) => voice(out, t + i * step, step * 0.8, { type: 'sawtooth', f: mtof(m), vol: 0.16, attack: 0.005, release: 0.05, lp: 650 }));
+        for (let i = 0; i < 16; i += 4) kick(out, t + i * step);
+        for (let i = 1; i < 16; i += 2) noise(out, t + i * step, 0.05, { type: 'highpass', f: 7000, vol: 0.025 });
+        brass(out, t, [62, 65, 69], 0.32, 0.045);
+        brass(out, t + 3 * step, [62, 65, 69], 0.18, 0.04);
+        brass(out, t + 8 * step, [58, 62, 65], 0.32, 0.045);
+        brass(out, t + 12 * step, [60, 64, 67], 0.3, 0.045);
+        brass(out, t + 16 * step, [62, 65, 69, 74], 0.75, 0.05, 2400);
+        voice(out, t + 2.5, 1.2, { type: 'triangle', f: 520, f2: 1250, vol: 0.05, attack: 0.2, release: 0.4 });
+      },
+      // Somebody wins: a chenda-style drum roll, then a bright brass fanfare and a cymbal.
+      win(out, t) {
+        for (let i = 0; i < 16; i++) noise(out, t + i * 0.06, 0.05, { f: 900, q: 2.5, vol: 0.03 + i * 0.007 });
+        [1.0, 1.18].forEach(x => noise(out, t + x, 0.12, { f: 700, q: 2, vol: 0.14 }));
+        kick(out, t + 1.0);
+        [[72, 1.0], [76, 1.14], [79, 1.28]].forEach(([m, x]) => brass(out, t + x, [m], 0.14, 0.06, 2800));
+        brass(out, t + 1.42, [84], 0.5, 0.06, 3000);
+        kick(out, t + 2.0, 0.6);
+        brass(out, t + 2.0, [60, 64, 67, 72], 1.5, 0.045, 2600);
+        noise(out, t + 2.0, 1.4, { type: 'highpass', f: 5000, vol: 0.06 });
+        [84, 88, 91, 96].forEach((m, i) => voice(out, t + 2.05 + i * 0.09, 0.35, { type: 'triangle', f: mtof(m), vol: 0.04 }));
+      },
+      // You lose: a sad comic trombone, four falling notes, the last one wobbling.
+      lose(out, t) {
+        [[55, 0], [54, 0.55], [53, 1.1]].forEach(([m, x]) =>
+          voice(out, t + x, 0.45, { type: 'sawtooth', f: mtof(m), vol: 0.13, attack: 0.04, release: 0.1, lp: 1400, lp2: 500 }));
+        voice(out, t + 1.65, 1.9, { type: 'sawtooth', f: mtof(52), vol: 0.13, attack: 0.05, release: 0.5, lp: 1500, lp2: 300, vib: 7 });
+      },
+      // A game starts: a rising whoosh into a drum hit and one brass chord.
+      start(out, t) {
+        noise(out, t, 0.8, { f: 300, f2: 3500, q: 1.5, vol: 0.07 });
+        kick(out, t + 0.8);
+        noise(out, t + 0.8, 0.15, { f: 800, q: 2, vol: 0.1 });
+        brass(out, t + 0.8, [62, 65, 69], 0.45, 0.05, 2200);
+      },
+      // The Police catches the Kallan: a short two-tone siren.
+      caught(out, t) {
+        for (let i = 0; i < 4; i++) voice(out, t + i * 0.3, 0.3, { type: 'triangle', f: i % 2 ? 960 : 700, vol: 0.06, attack: 0.02, release: 0.05 });
+      },
+    };
+
+    function playFile(name) {
+      if (fileAudio) { fileAudio.pause(); fileAudio = null; }
+      const a = new Audio('assets/sounds/' + encodeURIComponent(files[name]));
+      a.volume = 0.9;
+      fileAudio = a;
+      a.play().catch(() => {});
+      setTimeout(() => { if (fileAudio === a) { a.pause(); fileAudio = null; } }, MAX * 1000);
+    }
+
+    async function playTheme(name) {
+      if (!on || !ensure()) return;
+      if (files[name]) { playFile(name); return; }
+      if (ctx.state !== 'running') { try { await ctx.resume(); } catch { return; } }
+      if (bus) { const old = bus; old.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => old.disconnect(), 400); }
+      bus = ctx.createGain();
+      bus.connect(master);
+      const t = ctx.currentTime + 0.05;
+      bus.gain.setValueAtTime(1, t);
+      bus.gain.setValueAtTime(1, t + MAX - 0.25);
+      bus.gain.linearRampToValueAtTime(0, t + MAX);   // hard stop at 4 seconds
+      try { THEMES[name](bus, t); } catch { /* never break the game for a sound */ }
+    }
+
+    // short effects used during play
+    function tone(freq, start, dur, type = 'sine', vol = 0.12) {
+      voice(master, ctx.currentTime + start, dur, { type, f: freq, vol, attack: 0.01, release: Math.min(0.08, dur / 2) });
+    }
+    const SHORT = {
+      turn: () => { tone(660, 0, 0.12); tone(880, 0.13, 0.2); },
+      flip: () => { tone(320, 0, 0.06, 'triangle', 0.1); tone(520, 0.05, 0.09, 'triangle', 0.1); },
+      card: () => tone(240, 0, 0.05, 'square', 0.04),
+      chat: () => tone(1046, 0, 0.08, 'sine', 0.05),
+      tick: () => tone(1250, 0, 0.04, 'square', 0.03),
+      good: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.22, 'triangle', 0.1)),
+      bad: () => { tone(330, 0, 0.22, 'sawtooth', 0.06); tone(220, 0.2, 0.35, 'sawtooth', 0.06); },
+    };
+
+    // First tap of a visit: unlock audio (browsers require a tap) and play the opening theme once.
+    document.addEventListener('pointerdown', () => {
+      if (!on) return;
+      ensure();
+      let opened = true;
+      try { opened = sessionStorage.getItem('kg_opened') === '1'; sessionStorage.setItem('kg_opened', '1'); } catch { /* private mode */ }
+      if (!opened && document.body.dataset.page !== 'admin') playTheme('open');
+    });
+
+    return {
+      play(name) {
+        if (!on) return;
+        if (THEMES[name]) { playTheme(name); return; }
+        if (!ctx || ctx.state !== 'running') return;
+        try { SHORT[name](); } catch { /* never break the game for a beep */ }
+      },
+      get on() { return on; },
+      toggle() {
+        on = !on;
+        store.set('kg_sound', on ? 'on' : 'off');
+        if (on) ensure();
+        else {
+          if (bus) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+          if (fileAudio) { fileAudio.pause(); fileAudio = null; }
+        }
+        return on;
+      },
+    };
+  })();
+
+  window.KG_SOUND = Sound; // handy for checking sounds from the browser console
+
+  // Sound on/off buttons (top bar in a game, corner of the home page)
+  function paintSoundButtons() {
+    document.querySelectorAll('[data-sound-toggle]').forEach(b => {
+      const wave = Sound.on
+        ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'
+        : '<path d="M16 9l6 6M22 9l-6 6"/>';
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        + 'stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5L6 9H3v6h3l5 4z" fill="currentColor"/>' + wave + '</svg>';
+      b.setAttribute('aria-pressed', String(Sound.on));
+      b.setAttribute('aria-label', T(Sound.on ? 'sound.on' : 'sound.off'));
+      b.title = T(Sound.on ? 'sound.on' : 'sound.off');
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-sound-toggle]')) return;
+    if (Sound.toggle()) Sound.play('chat');
+    paintSoundButtons();
+  });
+  document.addEventListener('DOMContentLoaded', paintSoundButtons);
+  if (document.readyState !== 'loading') paintSoundButtons();
+  function buzz(ms) { if (Sound.on && navigator.vibrate) { try { navigator.vibrate(ms); } catch { /* ignore */ } } }
+
+  // ------------------------------------------------------------ API
+  function actionId() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.from(b, x => abc[x % abc.length]).join('');
+  }
+
+  async function api(action, { body = null, query = {} } = {}) {
+    const params = new URLSearchParams({ action, ...query });
+    const headers = { 'X-KG': '1' };
+    const tok = store.get('kg_token');
+    if (tok) headers['X-Player-Token'] = tok;
+    const opts = { method: body ? 'POST' : 'GET', headers, credentials: 'same-origin' };
+    if (body) {
+      headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    let data;
+    try {
+      const res = await fetch('api.php?' + params.toString(), opts);
+      data = await res.json();
+    } catch {
+      const e = new Error(T('err.network'));
+      e.code = 'network';
+      throw e;
+    }
+    if (!data.ok) {
+      const e = new Error(data.message || T('err.server'));
+      e.code = data.error;
+      throw e;
+    }
+    return data;
+  }
+
+  async function sayHello(nickname) {
+    const j = await api('hello', { body: { nickname } });
+    store.set('kg_token', j.token);
+    store.set('kg_nick', j.nickname);
+    return j;
+  }
+
+  function showError(node, msg) {
+    node.textContent = msg;
+    node.hidden = !msg;
+  }
+
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.dataset.label = btn.textContent; btn.textContent = label || T('common.wait'); }
+    else if (btn.dataset.label) btn.textContent = btn.dataset.label;
+    btn.disabled = on;
+  }
+
+  // ------------------------------------------------------------ S1 Home
+  function initHome() {
+    const form = $('#create-form');
+    const nick = $('#nick');
+    const err = $('#create-error');
+    nick.value = store.get('kg_nick') || '';
+
+    const last = store.get('kg_last_room');
+    if (last && /^[A-Z2-9]{6}$/.test(last)) {
+      const p = $('#last-room');
+      p.append(T('home.last_room') + ' ', el('a', { class: 'btn btn-ghost btn-sm', href: 'room.php?r=' + last, text: T('home.open', { code: last }) }));
+      p.hidden = false;
+    }
+
+    const syncGame = () => {
+      const game = new FormData(form).get('game');
+      form.querySelectorAll('[data-for]').forEach(n => { n.hidden = n.dataset.for !== game; });
+    };
+    form.querySelectorAll('input[name=game]').forEach(r => r.addEventListener('change', syncGame));
+    syncGame();
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(err, '');
+      const name = nick.value.trim();
+      if (!name) { showError(err, T('form.need_nick')); nick.focus(); return; }
+      const btn = form.querySelector('button[type=submit]');
+      busy(btn, true, T('home.creating'));
+      try {
+        await sayHello(name);
+        const fd = new FormData(form);
+        const game = fd.get('game');
+        const opts = {
+          kallan_police: [4, fd.get('kp_rounds')],
+          rummy: [fd.get('rm_players'), fd.get('rm_deals')],
+          kazhutha: [fd.get('kz_players'), fd.get('kz_rounds')],
+          thaayam: [fd.get('th_players'), fd.get('th_games')],
+        }[game];
+        const j = await api('room_create', { body: { game, max_players: Number(opts[0]), rounds: Number(opts[1]) } });
+        store.set('kg_last_room', j.code);
+        location.href = 'room.php?r=' + j.code;
+      } catch (ex) {
+        showError(err, errText(ex));
+        busy(btn, false);
+      }
+    });
+
+    $('#quick-btn').addEventListener('click', async (e) => {
+      showError(err, '');
+      const name = nick.value.trim();
+      if (!name) { showError(err, T('form.need_nick')); nick.focus(); return; }
+      const btn = e.currentTarget;
+      busy(btn, true, T('home.finding'));
+      try {
+        await sayHello(name);
+        const j = await api('quick_match', { body: { game: new FormData(form).get('game') } });
+        store.set('kg_last_room', j.code);
+        location.href = 'room.php?r=' + j.code;
+      } catch (ex) {
+        showError(err, errText(ex));
+        busy(btn, false);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------ S2 Join
+  function initJoin() {
+    const form = $('#join-form');
+    if (!form) return;
+    const code = document.body.dataset.code;
+    const nick = $('#nick');
+    const err = $('#join-error');
+    nick.value = store.get('kg_nick') || '';
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(err, '');
+      const name = nick.value.trim();
+      if (!name) { showError(err, T('form.need_nick')); nick.focus(); return; }
+      const btn = form.querySelector('button[type=submit]');
+      busy(btn, true, T('join.joining'));
+      try {
+        await sayHello(name);
+        await api('room_join', { body: { code } });
+        store.set('kg_last_room', code);
+        location.href = 'room.php?r=' + code;
+      } catch (ex) {
+        showError(err, errText(ex));
+        busy(btn, false);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------ cards (shared by chat lines and the rummy table)
+  const RANKS = 'A23456789TJQK';
+  const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+  const rankNum = c => RANKS.indexOf(c[0]) + 1;
+  const rankLabel = r => (r === 'T' ? '10' : r);
+  const isJoker = (c, w) => c[0] === 'X' || c[0] === w;
+  const cardName = c => (c[0] === 'X' ? T('rm.the_joker') : `${rankLabel(c[0])}${SUIT[c[1]]}`);
+
+  /** System chat lines arrive as {k, p}; render them in this player's language. */
+  function systemText(body) {
+    let m;
+    try { m = JSON.parse(body); } catch { return body; }
+    if (!m || typeof m.k !== 'string') return body;
+    const p = { ...(m.p || {}) };
+    let prefix = '';
+    if (m.k === 'sys.rm_deal') { p.cut = cardName(String(p.cut)); p.rank = rankLabel(String(p.rank)); }
+    if (m.k === 'sys.rm_wrong') p.reason = T('reason.' + p.reason);
+    if (p.auto) prefix = T('sys.kp_auto') + ' ';
+    if (p.why) prefix = T('sys.rm_why_' + p.why) + ' ';
+    return prefix + T(m.k, p);
+  }
+
+  // ------------------------------------------------------------ S3–S7 Room
+  const ROLE_ICON = { raja: '👑', manthri: '📜', police: '🚓', kallan: '🦹' };
+  const ROLE_PTS = { raja: 1000, manthri: 800, police: 100, kallan: 0 };
+
+  function initRoom() {
+    const code = document.body.dataset.code;
+    if (!store.get('kg_token')) {
+      location.replace('join.php?r=' + code);
+      return;
+    }
+    store.set('kg_last_room', code);
+
+    const S = {
+      code, since: 0, v: 0, view: null, away: [],
+      deadlineAt: null, inFlight: false, timer: null, failures: 0,
+      seenReveals: new Set(), tickedZero: false, lastTick: null, firstLoad: true,
+    };
+    const stage = $('#stage');
+    const msgs = $('#msgs');
+    const net = $('#net');
+
+    // ---- chat drawer (phones). On wide screens the chat is a side panel and always open.
+    const chat = $('#chat');
+    const chatToggle = $('#chat-toggle');
+    const chatBadge = $('#chat-badge');
+    const chatPreview = $('#chat-preview');
+    const wide = window.matchMedia('(min-width: 900px)');
+    let unread = 0;
+    const chatOpen = () => wide.matches || chat.classList.contains('is-open');
+    function setChat(open) {
+      chat.classList.toggle('is-open', open);
+      chatToggle.setAttribute('aria-expanded', String(open || wide.matches));
+      chatToggle.setAttribute('aria-label', T(open ? 'chat.close' : 'chat.open'));
+      if (open) {
+        unread = 0;
+        paintBadge();
+        msgs.scrollTop = msgs.scrollHeight;
+      }
+    }
+    function paintBadge() {
+      chatBadge.hidden = unread === 0;
+      chatBadge.textContent = T('chat.new', { n: unread });
+    }
+    chatToggle.addEventListener('click', () => { if (!wide.matches) setChat(!chat.classList.contains('is-open')); });
+    wide.addEventListener('change', () => setChat(chat.classList.contains('is-open')));
+    setChat(false);
+
+    // ---- polling
+    function interval() { return document.hidden ? 3000 : 1500; }
+
+    function schedule(ms) {
+      clearTimeout(S.timer);
+      S.timer = setTimeout(poll, ms);
+    }
+
+    function pollNow() { if (!S.inFlight) schedule(0); }
+
+    async function poll() {
+      if (S.inFlight) return;
+      S.inFlight = true;
+      try {
+        const j = await api('poll', { query: { code: S.code, since: S.since, v: S.v } });
+        S.failures = 0;
+        net.hidden = true;
+        if (j.messages.length) {
+          addMessages(j.messages);
+          S.since = j.messages[j.messages.length - 1].id;
+        }
+        const awayChanged = JSON.stringify(j.away) !== JSON.stringify(S.away);
+        S.away = j.away;
+        if (j.view) {
+          const prev = S.view;
+          S.v = j.version;
+          S.view = j.view;
+          const ms = j.view.room.status === 'waiting' ? j.view.room.autostart_ms : (j.view.round && j.view.round.deadline_ms);
+          setupChat(j.view.room.is_public);
+          S.deadlineAt = ms == null ? null : performance.now() + ms;
+          S.tickedZero = false;
+          render();
+          if (!S.firstLoad) cue(prev, j.view);
+        } else if (awayChanged && S.view) {
+          render();
+        }
+        S.firstLoad = false;
+      } catch (ex) {
+        if (ex.code === 'not_seated' || ex.code === 'no_player') {
+          location.replace('join.php?r=' + S.code);
+          return;
+        }
+        if (ex.code === 'not_found') {
+          renderGone(T('room.gone'));
+          return;
+        }
+        S.failures++;
+        net.hidden = S.failures < 2;
+      } finally {
+        S.inFlight = false;
+      }
+      schedule(S.failures ? Math.min(10000, 1500 * 2 ** S.failures) : interval());
+    }
+
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNow(); });
+
+    /** Sounds and buzzes for what just changed. */
+    function cue(prev, v) {
+      const me = v.me.seat;
+      const r = v.round;
+      const pr = prev && prev.round;
+      if (v.room.status === 'finished' && prev && prev.room.status !== 'finished') {
+        const rummy = v.room.game === 'rummy' || v.room.game === 'kazhutha'; // fewest points wins
+        const best = [...v.players].filter(p => !p.left)
+          .sort((a, b) => (rummy ? a.score - b.score : b.score - a.score))[0];
+        Sound.play(best && best.seat === me ? 'win' : 'lose');
+        return;
+      }
+      if (prev && prev.room.status === 'waiting' && v.room.status === 'playing') { Sound.play('start'); buzz(80); return; }
+      if (!r) return;
+      const newRound = !pr || pr.no !== r.no || (prev && prev.room.status !== v.room.status);
+      if (v.room.game === 'kallan_police') {
+        if (newRound) Sound.play('flip');
+        if (r.phase === 'guess' && r.police_seat === me && (newRound || pr.phase !== 'guess')) {
+          setTimeout(() => Sound.play('turn'), 300);
+          buzz(120);
+        }
+        if (r.phase === 'scored' && pr && pr.phase === 'guess') Sound.play(r.guess && r.guess.correct ? 'caught' : 'bad');
+      } else if (v.room.game === 'kazhutha' || v.room.game === 'thaayam') {
+        const kz = v.room.game === 'kazhutha';
+        if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
+          const lost = kz ? r.donkey === me : r.winner !== me;
+          Sound.play(lost ? 'lose' : 'win');
+          return;
+        }
+        const myTurn = r.phase === 'turns' && r.turn_seat === me && (kz || r.stage === 'roll');
+        const wasMyTurn = pr && !newRound && pr.phase === 'turns' && pr.turn_seat === me && (kz || pr.stage === 'roll');
+        const lastChanged = pr && JSON.stringify(pr.last) !== JSON.stringify(r.last);
+        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); }
+        else if (lastChanged && r.last && (r.last.type === 'cut' || r.last.captured)) Sound.play('bad');
+        else if (lastChanged || (kz && pr && !newRound && pr.trick.length !== r.trick.length)) Sound.play('card');
+        else if (newRound) Sound.play('flip');
+      } else {
+        if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
+          Sound.play(r.result && r.result.winner_seat === me ? 'win' : 'lose');
+          return;
+        }
+        const myTurn = r.phase === 'turns' && r.turn_seat === me && !r.my_out;
+        const wasMyTurn = pr && pr.phase === 'turns' && pr.turn_seat === me && !newRound;
+        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); }
+        else if (pr && !newRound && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) Sound.play('card');
+        else if (newRound) Sound.play('flip');
+      }
+    }
+
+    // ---- countdown (server sends ms remaining, so phone clocks don't matter)
+    function secsLeft() {
+      return S.deadlineAt == null ? '' : Math.max(0, Math.ceil((S.deadlineAt - performance.now()) / 1000)) + 's';
+    }
+    function myClock() {
+      const v = S.view;
+      const r = v && v.round;
+      if (!r || v.room.status !== 'playing') return false;
+      if (v.room.game === 'rummy') return r.phase === 'turns' && r.turn_seat === v.me.seat && !r.my_out;
+      return r.phase === 'guess' && r.police_seat === v.me.seat;
+    }
+    setInterval(() => {
+      if (S.deadlineAt == null) return;
+      const left = secsLeft();
+      document.querySelectorAll('[data-countdown]').forEach(n => {
+        n.textContent = left;
+        n.classList.toggle('is-low', parseInt(left, 10) <= 5);
+      });
+      const n = parseInt(left, 10);
+      if (n <= 5 && n > 0 && left !== S.lastTick && myClock()) Sound.play('tick');
+      S.lastTick = left;
+      if (left === '0s' && !S.tickedZero) { S.tickedZero = true; pollNow(); }
+    }, 250);
+    const timer = () => el('b', { class: 'countdown', 'data-countdown': true, text: secsLeft() });
+
+    // ---- actions
+    async function act(action, body, btn) {
+      busy(btn, true);
+      try {
+        await api(action, { body: { code: S.code, action_id: actionId(), ...body } });
+        if (action === 'rummy_draw' || action === 'rummy_discard') Sound.play('card');
+        pollNow();
+      } catch (ex) {
+        toast(errText(ex));
+        busy(btn, false);
+      }
+    }
+
+    $('#leave-btn').addEventListener('click', async () => {
+      const playing = S.view && S.view.room.status === 'playing';
+      if (!confirm(T(playing ? 'room.leave_q_playing' : 'room.leave_q'))) return;
+      try { await api('room_leave', { body: { code: S.code } }); } catch { /* leave anyway */ }
+      location.href = 'index.php';
+    });
+
+    // ---- chat
+    const chatForm = $('#chat-form');
+    const chatInput = $('#chat-input');
+    async function sendChat(text) {
+      try {
+        await api('chat', { body: { code: S.code, body: text, action_id: actionId() } });
+        pollNow();
+        return true;
+      } catch (ex) {
+        toast(errText(ex));
+        return false;
+      }
+    }
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      if (!(await sendChat(text))) chatInput.value = text;
+    });
+    document.querySelectorAll('[data-emoji]').forEach(b =>
+      b.addEventListener('click', () => sendChat(b.dataset.emoji)));
+
+    // Strangers at an open table can only send ready-made phrases (each phone shows them in its own language).
+    let chatMode = null;
+    function setupChat(isPublic) {
+      const mode = isPublic ? 'quick' : 'free';
+      if (mode === chatMode) return;
+      chatMode = mode;
+      chatForm.hidden = isPublic;
+      let row = $('#quick-row');
+      if (isPublic && !row) {
+        row = el('div', { id: 'quick-row', class: 'quick-row', role: 'group', 'aria-label': T('chat.quick_only') },
+          el('span', { class: 'quick-note muted', text: T('chat.quick_only') }),
+          ['qc.hi', 'qc.gl', 'qc.nice', 'qc.wp', 'qc.hurry', 'qc.oops', 'qc.thanks', 'qc.gg'].map(k =>
+            el('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => sendChat(k) }, T(k))));
+        chatForm.before(row);
+      }
+      if (row) row.hidden = !isPublic;
+    }
+
+    function addMessages(list) {
+      const nearBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
+      let fromOthers = 0;
+      let preview = '';
+      for (const m of list) {
+        if (m.kind === 'system') {
+          const text = systemText(m.body);
+          msgs.append(el('li', { class: 'msg msg-sys' }, text));
+          preview = text;
+        } else {
+          const t = new Date(m.at);
+          const time = isNaN(t) ? '' : t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const who = m.mine ? T('chat.you') : (m.name || T('chat.someone'));
+          const body = m.kind === 'emoji' && m.body.startsWith('qc.') ? T(m.body) : m.body;
+          msgs.append(el('li', { class: 'msg' + (m.mine ? ' msg-me' : '') },
+            el('span', { class: 'msg-who', text: who }),
+            el('span', { class: 'msg-body', text: body }),
+            el('time', { class: 'msg-time', text: time })));
+          preview = `${who}: ${body}`;
+          if (!m.mine) fromOthers++;
+        }
+      }
+      while (msgs.children.length > 200) msgs.firstElementChild.remove();
+      if (nearBottom || S.since === 0) msgs.scrollTop = msgs.scrollHeight;
+      chatPreview.textContent = preview;
+      if (S.since > 0 && fromOthers) {
+        Sound.play('chat');
+        if (!chatOpen()) { unread += fromOthers; paintBadge(); }
+      }
+    }
+
+    function toast(text) {
+      const t = el('div', { class: 'toast', role: 'status', text });
+      document.body.append(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    // ---- rendering
+    function nameOf(seat) {
+      const p = S.view.players.find(x => x.seat === seat);
+      return p ? p.name : T('chat.someone');
+    }
+    const bold = text => el('b', { text });
+
+    function badges(p) {
+      const me = p.seat === S.view.me.seat;
+      return el('span', { class: 'badges' },
+        me && el('span', { class: 'badge badge-me', text: T('badge.you') }),
+        p.is_host && el('span', { class: 'badge', text: T('badge.host') }),
+        p.left ? el('span', { class: 'badge badge-warn', text: T('badge.left') })
+          : (S.away.includes(p.seat) && el('span', { class: 'badge badge-warn', text: T('badge.away') })));
+    }
+
+    function roundsLabel(room) {
+      const n = room.rounds_total;
+      if (room.game === 'rummy') return n === 1 ? T('deals.one') : T('deals.n', { n });
+      if (room.game === 'thaayam') return n === 1 ? T('games.one') : T('games.n', { n });
+      return T('rounds.n', { n });
+    }
+    const UNIT_KEY = { rummy: 'room.deal_of', thaayam: 'room.game_of' };
+    const RENDER = {};
+
+    function render() {
+      const v = S.view;
+      const gameName = T('game.' + v.room.game);
+      $('#game-name').textContent = gameName;
+      document.title = gameName + ' · ' + v.room.code;
+      $('#round-line').textContent = v.room.current_round > 0 && v.room.status !== 'waiting'
+        ? T(UNIT_KEY[v.room.game] || 'room.round_of', { n: v.room.current_round, total: v.room.rounds_total })
+        : '';
+
+      stage.replaceChildren();
+      if (v.room.status === 'waiting') renderLobby(v);
+      else if (v.room.status === 'playing') RENDER[v.room.game](v);
+      else if (v.room.status === 'finished') renderFinal(v);
+      else renderGone(T('room.closed'));
+    }
+
+    function renderGone(text) {
+      clearTimeout(S.timer);
+      stage.replaceChildren(el('section', { class: 'card stack center' },
+        el('h2', { text }), el('a', { class: 'btn btn-primary', href: 'index.php', text: T('room.new_room') })));
+    }
+
+    // S3 Lobby
+    function shareBlock(v, label) {
+      const s = v.share;
+      return el('div', { class: 'share' },
+        el('a', { class: 'btn btn-wa', href: s.whatsapp_url, target: '_blank', rel: 'noopener' }, '🟢 ', label),
+        navigator.share && el('button', {
+          class: 'btn btn-ghost', type: 'button',
+          onclick: () => navigator.share({ text: s.share_text }).catch(() => {}),
+        }, T('share.more')),
+        el('button', {
+          class: 'btn btn-ghost', type: 'button',
+          onclick: async (e) => {
+            try { await navigator.clipboard.writeText(s.join_url); e.target.textContent = T('share.copied'); }
+            catch { prompt(T('share.copy_prompt'), s.join_url); }
+          },
+        }, T('share.copy')));
+    }
+
+    function renderLobby(v) {
+      const joined = v.players.filter(p => !p.left).length;
+      const max = v.room.max_players;
+      const seats = el('ul', { class: 'seats' });
+      for (let i = 0; i < max; i++) {
+        const p = v.players.find(x => x.seat === i && !x.left);
+        seats.append(p
+          ? el('li', { class: 'seat' }, el('span', { class: 'avatar', 'aria-hidden': 'true', text: [...p.name][0].toUpperCase() }),
+              el('span', { class: 'seat-name', text: p.name }), badges(p))
+          : el('li', { class: 'seat seat-empty' }, el('span', { class: 'avatar', 'aria-hidden': 'true', text: '?' }),
+              el('span', { class: 'seat-name', text: T('lobby.waiting') })));
+      }
+      const canStart = v.me.is_host && joined >= v.room.min_players && v.room.min_players < max;
+      const pub = v.room.is_public;
+      const hint = pub
+        ? (v.room.autostart_ms != null
+          ? el('p', { class: 'notice' }, TN('lobby.autostart', { t: timer() }))
+          : el('p', { class: 'muted', text: `${T('lobby.finding')} ${T('lobby.need_more', { n: v.room.min_players })}` }))
+        : el('p', { class: 'muted', text: v.room.min_players === max ? T('lobby.auto', { max }) : T('lobby.auto_or_host') });
+      stage.append(el('section', { class: 'card stack' },
+        el('p', { class: 'eyebrow', text: `${pub ? '🌐 ' + T('lobby.open_table') + ' · ' : ''}${T('game.' + v.room.game)} · ${roundsLabel(v.room)}` }),
+        el('h2', { text: T('lobby.joined', { n: joined, max }) }),
+        hint,
+        seats,
+        shareBlock(v, T('lobby.invite')),
+        canStart && el('button', {
+          class: 'btn btn-primary btn-lg', type: 'button',
+          onclick: (e) => act('room_start', {}, e.currentTarget),
+        }, T('lobby.start'))));
+    }
+
+    // S4 / S5 Kallan-Police table
+    function chitFace(role, revealKey) {
+      if (!role) {
+        return el('div', { class: 'chit chit-back', 'aria-label': T('kp.hidden') }, el('span', { text: '?' }));
+      }
+      const fresh = !S.seenReveals.has(revealKey);
+      S.seenReveals.add(revealKey);
+      const label = T('role.' + role);
+      return el('div', { class: `chit chit-${role}` + (fresh ? ' flip' : ''), 'aria-label': label },
+        el('span', { class: 'chit-icon', 'aria-hidden': 'true', text: ROLE_ICON[role] }),
+        el('span', { class: 'chit-label', text: label }));
+    }
+
+    function renderKP(v) {
+      const r = v.round;
+      if (!r) { stage.append(el('section', { class: 'card', text: T('kp.dealing') })); return; }
+      const me = v.me.seat;
+      const iAmPolice = r.police_seat === me;
+      const guessing = r.phase === 'guess';
+
+      let banner;
+      if (guessing) {
+        banner = iAmPolice
+          ? el('div', { class: 'banner banner-act' },
+              el('strong', { text: T('kp.you_police') }),
+              el('span', {}, TN('kp.tap_kallan', { t: timer() })))
+          : el('div', { class: 'banner' },
+              el('span', {}, TN('kp.police_looking', { name: bold(nameOf(r.police_seat)), t: timer() })));
+      } else {
+        const g = r.guess;
+        const kallan = r.chits.find(c => c.role === 'kallan');
+        const kName = kallan ? nameOf(kallan.seat) : T('role.kallan');
+        const last = v.room.current_round >= v.room.rounds_total;
+        banner = el('div', { class: 'banner ' + (g && g.correct ? 'banner-good' : 'banner-bad') },
+          el('strong', { text: T(g && g.correct ? 'kp.caught' : 'kp.missed', { name: kName }) }),
+          el('span', {}, TN(last ? 'kp.final_in' : 'kp.next_round', { t: timer() })));
+      }
+
+      const mine = el('section', { class: 'card my-chit' },
+        el('p', { class: 'eyebrow', text: T('kp.your_chit') }),
+        chitFace(r.my_role, `${r.no}:${me}:${r.my_role}`),
+        r.my_role && el('p', { class: 'muted', text: T('kp.worth', { role: T('role.' + r.my_role), pts: ROLE_PTS[r.my_role] }) }));
+
+      const grid = el('ul', { class: 'table-grid' });
+      for (const c of r.chits) {
+        const p = v.players.find(x => x.seat === c.seat) || { seat: c.seat, name: '?', score: 0 };
+        const canArrest = guessing && iAmPolice && !c.role;
+        const isGuessed = r.guess && r.guess.seat === c.seat;
+        grid.append(el('li', { class: 'player' + (canArrest ? ' player-suspect' : '') + (isGuessed ? ' player-guessed' : '') },
+          el('div', { class: 'player-head' }, el('span', { class: 'seat-name', text: p.name }), badges(p)),
+          chitFace(c.role, `${r.no}:${c.seat}:${c.role}`),
+          el('div', { class: 'player-score' },
+            el('span', { class: 'muted', text: T('kp.total') + ' ' }), el('b', { text: String(p.score) }),
+            c.points != null && el('span', { class: 'gain', text: ` +${c.points}` })),
+          canArrest && el('button', {
+            class: 'btn btn-danger', type: 'button',
+            onclick: (e) => act('kp_guess', { target_seat: c.seat }, e.currentTarget),
+          }, T('kp.arrest'))));
+      }
+
+      stage.append(banner, mine, el('section', { class: 'card' }, el('h2', { class: 'sr-only', text: T('kp.table') }), grid));
+    }
+
+    // S6 Rummy table ------------------------------------------------
+    const OUT_KEY = { first_drop: 'rm.dropped', middle_drop: 'rm.dropped', wrong_show: 'rm.wrong_show', won: 'rm.won', lost: 'rm.lost' };
+    const outLabel = k => T(OUT_KEY[k] || k);
+    const cardValue = (c, w) => { if (isJoker(c, w)) return 0; const n = rankNum(c); return n === 1 || n >= 10 ? 10 : n; };
+    const sumValue = (cards, w) => cards.reduce((a, c) => a + cardValue(c, w), 0);
+    const consecutive = nums => { const s = [...nums].sort((a, b) => a - b); return s.every((n, i) => n === s[0] + i); };
+
+    /** Same rules as lib/rummy_rules.php, used only for the labels. The server decides. */
+    function meldType(cards, w) {
+      const n = cards.length;
+      if (n < 3) return null;
+      const suit = cards[0][1];
+      if (cards.every(c => c[0] !== 'X' && c[1] === suit)) {
+        const nums = cards.map(rankNum);
+        if (new Set(nums).size === n &&
+            (consecutive(nums) || (nums.includes(1) && consecutive(nums.map(x => (x === 1 ? 14 : x)))))) return 'pure';
+      }
+      const nat = cards.filter(c => !isJoker(c, w));
+      if (nat.length && nat.length < n && n <= 13 && nat.every(c => c[1] === nat[0][1])) {
+        const nums = nat.map(rankNum);
+        if (new Set(nums).size === nums.length) {
+          for (const hi of [false, true]) {
+            const v = hi ? nums.map(x => (x === 1 ? 14 : x)) : nums;
+            if (Math.max(...v) - Math.min(...v) + 1 <= n) return 'impure';
+          }
+        }
+      }
+      if (!nat.length) return 'set';
+      if (n <= 4 && nat.every(c => c[0] === nat[0][0]) && new Set(nat.map(c => c[1])).size === nat.length) return 'set';
+      return null;
+    }
+
+    function sortCards(cards, w) {
+      const key = c => (isJoker(c, w) ? 500 : 'SHDC'.indexOf(c[1]) * 100) + rankNum(c);
+      return [...cards].sort((a, b) => key(a) - key(b));
+    }
+
+    function cardEl(c, w, o = {}) {
+      const joker = isJoker(c, w);
+      const printed = c[0] === 'X';
+      const label = (printed ? T('rm.joker') : T('rm.card_of', { rank: rankLabel(c[0]), suit: T('suit.' + c[1]) }))
+        + (joker && !printed ? T('rm.is_joker') : '');
+      const red = c[1] === 'H' || c[1] === 'D';
+      const cls = 'pc' + (red ? ' pc-red' : '') + (printed ? ' pc-joker' : '') + (o.small ? ' pc-sm' : '')
+        + (o.selected ? ' is-sel' : '') + (o.fresh ? ' is-new' : '');
+      return el(o.onclick ? 'button' : 'div', {
+        class: cls, type: o.onclick ? 'button' : null, title: label, 'aria-label': label,
+        'aria-pressed': o.selectable ? String(!!o.selected) : null, onclick: o.onclick,
+      },
+      el('span', { class: 'pc-rank', 'aria-hidden': 'true', text: printed ? '★' : rankLabel(c[0]) }),
+      el('span', { class: 'pc-suit', 'aria-hidden': 'true', text: printed ? 'JKR' : SUIT[c[1]] }),
+      joker && !printed && el('span', { class: 'pc-wild', 'aria-hidden': 'true', text: 'J' }));
+    }
+
+    // My arrangement lives in this browser only (per deal); the server only needs it on declare.
+    const RM = { key: null, groups: [], sel: new Set() };
+    function rmSave() { if (RM.key) store.set(RM.key, JSON.stringify(RM.groups)); }
+    function rmSync(r) {
+      const key = `kg_rm_${S.code}_${r.id}`;
+      if (RM.key !== key) {
+        RM.key = key;
+        RM.sel.clear();
+        try { RM.groups = JSON.parse(store.get(key) || '[]'); } catch { RM.groups = []; }
+        if (!Array.isArray(RM.groups)) RM.groups = [];
+      }
+      const hand = new Set(r.my_hand);
+      const seen = new Set();
+      RM.groups = RM.groups
+        .map(g => (Array.isArray(g) ? g : []).filter(c => hand.has(c) && !seen.has(c) && seen.add(c)))
+        .filter(g => g.length);
+      for (const c of [...RM.sel]) if (!hand.has(c)) RM.sel.delete(c);
+      rmSave();
+      return r.my_hand.filter(c => !seen.has(c));
+    }
+
+    function rmGroup() {
+      const w = S.view.round.wild_rank;
+      const picked = [...RM.sel];
+      RM.groups = RM.groups.map(g => g.filter(c => !RM.sel.has(c))).filter(g => g.length);
+      // a pure run keeps rank order even if it contains a wild-rank card in its own place
+      RM.groups.push(meldType(picked, w) === 'pure' ? [...picked].sort((a, b) => rankNum(a) - rankNum(b)) : sortCards(picked, w));
+      RM.sel.clear();
+      rmSave();
+      render();
+    }
+    function rmUngroup() {
+      RM.groups = RM.groups.map(g => g.filter(c => !RM.sel.has(c))).filter(g => g.length);
+      RM.sel.clear();
+      rmSave();
+      render();
+    }
+    function rmSortBySuit() {
+      const r = S.view.round;
+      const w = r.wild_rank;
+      const groups = [];
+      for (const s of 'SHDC') {
+        const g = r.my_hand.filter(c => !isJoker(c, w) && c[1] === s);
+        if (g.length) groups.push(sortCards(g, w));
+      }
+      const jokers = r.my_hand.filter(c => isJoker(c, w));
+      if (jokers.length) groups.push(jokers);
+      RM.groups = groups;
+      RM.sel.clear();
+      rmSave();
+      render();
+    }
+    /** First tap arms the button and says what will happen; a second tap within 4s does it. */
+    function twoTap(e, prompt, fn) {
+      const b = e.currentTarget;
+      if (b.dataset.armed === '1') { fn(b); return; }
+      b.dataset.armed = '1';
+      const orig = b.textContent;
+      b.textContent = prompt;
+      b.classList.add('is-armed');
+      setTimeout(() => {
+        if (b.isConnected && b.dataset.armed === '1') {
+          b.dataset.armed = '';
+          b.textContent = orig;
+          b.classList.remove('is-armed');
+        }
+      }, 4000);
+    }
+    function rmDrop(e) {
+      twoTap(e, T('rm.drop_confirm'), b => act('rummy_drop', {}, b));
+    }
+    function rmDeclare(e) {
+      const r = S.view.round;
+      const finish = [...RM.sel][0];
+      const groups = RM.groups.map(g => g.filter(c => c !== finish)).filter(g => g.length);
+      const loose = r.my_hand.filter(c => c !== finish && !groups.some(g => g.includes(c)));
+      if (loose.length) { toast(T('rm.group_all')); return; }
+      twoTap(e, T('rm.declare_confirm'), b => act('rummy_declare', { groups, card: finish }, b));
+    }
+
+    function renderRummy(v) {
+      const r = v.round;
+      if (!r) { stage.append(el('section', { class: 'card', text: T('rm.dealing') })); return; }
+      if (r.phase === 'scored') { renderRummyResult(v); return; }
+      const w = r.wild_rank;
+      const me = v.me.seat;
+      const playing = r.in_deal && !r.my_out;
+      const myTurn = playing && r.turn_seat === me;
+      const canDraw = myTurn && !r.drawn;
+      const loose = rmSync(r);
+
+      // banner
+      const whose = TN('rm.turn_of', { name: bold(nameOf(r.turn_seat)), t: timer() });
+      let msg;
+      if (!r.in_deal) msg = el('span', {}, T('rm.next_time') + ' ', whose);
+      else if (r.my_out) msg = el('span', {}, el('strong', { text: outLabel(r.my_out) + '. ' }), T('rm.watch') + ' ', whose);
+      else if (myTurn) msg = el('strong', {}, TN(r.drawn ? 'rm.throw_now' : 'rm.draw_now', { t: timer() }));
+      else msg = el('span', {}, whose);
+      stage.append(el('div', { class: 'banner' + (myTurn ? ' banner-act' : '') }, msg));
+
+      // other players
+      const opps = el('ul', { class: 'opps', 'aria-label': T('rm.players') });
+      for (const s of r.seats) {
+        const p = v.players.find(x => x.seat === s.seat) || { seat: s.seat, name: '?', score: 0 };
+        opps.append(el('li', { class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.out ? ' opp-out' : '') },
+          el('div', { class: 'player-head' }, el('span', { class: 'seat-name', text: p.name }), badges(p)),
+          el('span', { class: 'muted', text: s.out ? outLabel(s.out) : T('rm.n_cards', { n: s.cards }) }),
+          el('span', { class: 'opp-score', text: T('rm.n_pts', { n: p.score }) })));
+      }
+      stage.append(opps);
+
+      // piles
+      const top = r.discard_top;
+      const canTakeTop = canDraw && top && !isJoker(top, w);
+      stage.append(el('section', { class: 'card piles' },
+        el('div', { class: 'pile' }, el('span', { class: 'pile-label', text: T('rm.cut_card') }), cardEl(r.cut_card, w),
+          el('span', { class: 'pile-note', text: T('rm.rank_jokers', { rank: rankLabel(w) }) })),
+        el('div', { class: 'pile' }, el('span', { class: 'pile-label', text: T('rm.deck') }),
+          el(canDraw ? 'button' : 'div', {
+            class: 'pc pc-back' + (canDraw ? ' is-live' : ''), type: canDraw ? 'button' : null,
+            'aria-label': T('rm.take_deck', { n: r.stock_count }),
+            onclick: canDraw ? (e) => act('rummy_draw', { from: 'stock' }, e.currentTarget) : null,
+          }), el('span', { class: 'pile-note', text: T('rm.n_left', { n: r.stock_count }) })),
+        el('div', { class: 'pile' }, el('span', { class: 'pile-label', text: T('rm.open_pile') }),
+          top ? cardEl(top, w, { onclick: canTakeTop ? (e) => act('rummy_draw', { from: 'discard' }, e.currentTarget) : null })
+            : el('div', { class: 'pc pc-empty', 'aria-label': T('rm.empty') }),
+          el('span', { class: 'pile-note', text: canDraw && top && isJoker(top, w) ? T('rm.no_joker_take') : (canTakeTop ? T('rm.tap_take') : '') }))));
+
+      if (!r.in_deal) return;
+
+      // my hand
+      const handCard = c => cardEl(c, w, {
+        selectable: true, selected: RM.sel.has(c), fresh: c === r.last_drawn,
+        onclick: () => { RM.sel.has(c) ? RM.sel.delete(c) : RM.sel.add(c); render(); },
+      });
+      const hand = el('section', { class: 'card hand', 'aria-label': T('rm.your_cards') });
+      let pure = 0, seqs = 0, bad = 0;
+      for (const g of RM.groups) {
+        const t = meldType(g, w);
+        if (t === 'pure') { pure++; seqs++; } else if (t === 'impure') seqs++; else if (!t) bad++;
+        const label = t ? T('rm.' + t) : T('rm.not_meld', { pts: sumValue(g, w) });
+        hand.append(el('div', { class: 'grp ' + (t ? 'grp-ok' : 'grp-bad') },
+          el('span', { class: 'grp-label', text: label }), el('div', { class: 'grp-cards' }, g.map(handCard))));
+      }
+      if (loose.length) {
+        hand.append(el('div', { class: 'grp grp-loose' },
+          el('span', { class: 'grp-label', text: T('rm.not_grouped', { pts: sumValue(loose, w) }) }),
+          el('div', { class: 'grp-cards' }, sortCards(loose, w).map(handCard))));
+      }
+      const tip = pure < 1 ? T('rm.tip_pure')
+        : seqs < 2 ? T('rm.tip_seq')
+          : (bad || loose.length > 1) ? T('rm.tip_rest') : T('rm.tip_ready');
+      hand.prepend(el('p', { class: 'hand-tip muted', text: T('rm.tip_line', { pure, seqs, tip }) }));
+
+      const n = RM.sel.size;
+      const one = n === 1 ? cardName([...RM.sel][0]) : '';
+      hand.append(el('div', { class: 'tools' },
+        el('button', { class: 'btn btn-sm', type: 'button', disabled: n < 2, onclick: rmGroup }, T('rm.group')),
+        el('button', { class: 'btn btn-sm', type: 'button', disabled: n < 1, onclick: rmUngroup }, T('rm.ungroup')),
+        el('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: rmSortBySuit }, T('rm.sort')),
+        n > 0 && el('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { RM.sel.clear(); render(); } }, T('rm.clear'))));
+
+      if (myTurn) {
+        hand.firstChild.after(el('div', { class: 'tools tools-turn' },
+          !r.drawn && el('button', { class: 'btn btn-ghost', type: 'button', onclick: rmDrop }, T('rm.drop')),
+          r.drawn && el('button', {
+            class: 'btn btn-primary', type: 'button', disabled: n !== 1,
+            onclick: (e) => act('rummy_discard', { card: [...RM.sel][0] }, e.currentTarget),
+          }, n === 1 ? T('rm.throw', { card: one }) : T('rm.select_throw')),
+          r.drawn && el('button', { class: 'btn btn-gold', type: 'button', disabled: n !== 1, onclick: rmDeclare },
+            n === 1 ? T('rm.declare_with', { card: one }) : T('rm.declare'))));
+      }
+      stage.append(hand);
+    }
+
+    function renderRummyResult(v) {
+      const r = v.round;
+      const w = r.wild_rank;
+      const res = r.result;
+      const last = v.room.current_round >= v.room.rounds_total;
+      stage.append(el('div', { class: 'banner banner-good' },
+        el('strong', { text: T('rm.wins_deal', { name: nameOf(res.winner_seat), no: r.no }) }),
+        el('span', {}, TN(last ? 'kp.final_in' : 'rm.next_deal', { t: timer() }))));
+      const list = el('ul', { class: 'results' });
+      const ordered = [...res.players].sort((a, b) => a.points - b.points);
+      for (const pr of ordered) {
+        const p = v.players.find(x => x.seat === pr.seat) || { seat: pr.seat, name: '?', score: 0 };
+        list.append(el('li', { class: 'result' + (pr.result === 'won' ? ' result-won' : '') },
+          el('div', { class: 'player-head' },
+            el('span', { class: 'seat-name', text: p.name }), badges(p),
+            el('span', { class: 'badge', text: outLabel(pr.result) }),
+            el('span', { class: 'result-pts' }, el('b', { text: `+${pr.points}` }), el('span', { class: 'muted', text: T('rm.total', { n: p.score }) }))),
+          el('div', { class: 'result-cards' },
+            pr.groups.map(g => el('div', { class: 'mini-grp' }, g.map(c => cardEl(c, w, { small: true })))),
+            pr.loose.length > 0 && el('div', { class: 'mini-grp mini-loose' }, pr.loose.map(c => cardEl(c, w, { small: true }))))));
+      }
+      stage.append(el('section', { class: 'card' }, el('h2', { class: 'sr-only', text: T('rm.results') }), list));
+    }
+
+    // Kazhutha table ------------------------------------------------
+    function renderKazhutha(v) {
+      const r = v.round;
+      if (!r) { stage.append(el('section', { class: 'card', text: T('rm.dealing') })); return; }
+      const me = v.me.seat;
+      const mine = r.seats.find(s => s.seat === me);
+      const myTurn = r.phase === 'turns' && r.turn_seat === me;
+      const whose = () => TN('rm.turn_of', { name: bold(nameOf(r.turn_seat)), t: timer() });
+
+      let banner;
+      if (r.phase === 'scored') {
+        const last = v.room.current_round >= v.room.rounds_total;
+        banner = el('div', { class: 'banner ' + (r.donkey === me ? 'banner-bad' : 'banner-good') },
+          el('strong', { text: T('kz.donkey', { name: nameOf(r.donkey) }) }),
+          el('span', {}, TN(last ? 'kp.final_in' : 'kp.next_round', { t: timer() })));
+      } else if (myTurn) {
+        const key = r.trick.length ? 'kz.your_follow' : (r.first ? 'kz.first_lead' : 'kz.your_lead');
+        banner = el('div', { class: 'banner banner-act' }, el('strong', {}, TN(key, { t: timer() })));
+      } else if (mine && mine.safe) {
+        banner = el('div', { class: 'banner banner-good' }, el('strong', { text: T('kz.you_safe') }), el('span', {}, whose()));
+      } else {
+        banner = el('div', { class: 'banner' }, el('span', {}, whose()));
+      }
+      stage.append(banner);
+
+      const opps = el('ul', { class: 'opps', 'aria-label': T('rm.players') });
+      for (const s of r.seats) {
+        const p = v.players.find(x => x.seat === s.seat) || { seat: s.seat, name: '?', score: 0 };
+        const donkey = r.donkey === s.seat;
+        opps.append(el('li', { class: 'opp' + (s.seat === r.turn_seat ? ' opp-turn' : '') + (s.safe ? ' opp-safe' : '') + (donkey ? ' opp-donkey' : '') },
+          el('div', { class: 'player-head' }, el('span', { class: 'seat-name', text: (donkey ? '🫏 ' : '') + p.name }), badges(p)),
+          el('span', { class: 'muted', text: s.safe ? T('kz.safe_n', { n: s.safe }) : T('rm.n_cards', { n: s.cards }) }),
+          el('span', { class: 'opp-score', text: `${T('kz.donkey_pts')}: ${p.score}` })));
+      }
+      stage.append(opps);
+
+      const table = el('section', { class: 'card kz-table', 'aria-label': T('kz.table') }, el('p', { class: 'eyebrow', text: T('kz.table') }));
+      const shown = r.trick.length ? r.trick : (r.last ? r.last.trick : []);
+      if (shown.length) {
+        table.append(el('div', { class: 'trick' + (r.trick.length ? '' : ' trick-done') }, shown.map(t =>
+          el('div', { class: 'trick-card' }, cardEl(t.card, ''), el('span', { class: 'trick-name', text: nameOf(t.seat) })))));
+      } else {
+        table.append(el('p', { class: 'muted', text: T('kz.waiting_lead') }));
+      }
+      if (!r.trick.length && r.last) {
+        table.append(el('p', { class: 'kz-last' + (r.last.type === 'cut' ? ' kz-last-cut' : ''), text: r.last.type === 'cut'
+          ? T('kz.last_cut', { cutter: nameOf(r.last.cutter), taker: nameOf(r.last.taker), n: r.last.n })
+          : T('kz.last_clear', { name: nameOf(r.turn_seat ?? r.last.winner) }) }));
+      }
+      table.append(el('p', { class: 'muted kz-gone', text: T('kz.thrown', { n: r.gone }) }));
+      stage.append(table);
+
+      if (r.in_round && r.my_hand.length) {
+        const legal = new Set(r.legal);
+        stage.append(el('section', { class: 'card hand kz-hand', 'aria-label': T('rm.your_cards') },
+          el('p', { class: 'hand-tip muted', text: T('kz.your_cards') }),
+          el('div', { class: 'grp-cards' }, r.my_hand.map(c => (legal.has(c)
+            ? cardEl(c, '', { onclick: (e) => act('kz_play', { card: c }, e.currentTarget) })
+            : el('div', { class: 'pc-dim' }, cardEl(c, '')))))));
+      }
+    }
+
+    // Thaayam board -------------------------------------------------
+    // The server sends board squares as [row, col]; we turn the board so your side is at the bottom.
+    const thTurn = (rc, k) => { let [a, b] = rc; for (let i = 0; i < k; i++) [a, b] = [b, 4 - a]; return [a, b]; };
+    const TH_SAFE = ['4,2', '2,4', '0,2', '2,0', '2,2'];
+
+    function renderThaayam(v) {
+      const r = v.round;
+      if (!r) { stage.append(el('section', { class: 'card', text: T('rm.dealing') })); return; }
+      const me = v.me.seat;
+      const sideOf = Object.fromEntries(r.sides.map(s => [s.seat, s.side]));
+      const turnBy = sideOf[me] ?? 0;
+      const vk = rc => thTurn(rc, turnBy).join(',');
+      const myTurn = r.phase === 'turns' && r.turn_seat === me;
+
+      let banner;
+      if (r.phase === 'scored') {
+        const last = v.room.current_round >= v.room.rounds_total;
+        banner = el('div', { class: 'banner ' + (r.winner === me ? 'banner-good' : 'banner-bad') },
+          el('strong', { text: T('th.win', { name: nameOf(r.winner) }) }),
+          el('span', {}, TN(last ? 'kp.final_in' : 'kp.next_round', { t: timer() })));
+      } else if (myTurn && r.stage === 'roll') {
+        banner = el('div', { class: 'banner banner-act' }, el('strong', {}, TN('th.your_throw', { t: timer() })),
+          r.bonus > 0 && el('span', { text: T('th.again') }));
+      } else if (myTurn) {
+        banner = el('div', { class: 'banner banner-act' }, el('strong', {}, TN('th.pick', { roll: r.roll, t: timer() })));
+      } else {
+        banner = el('div', { class: 'banner' }, el('span', {}, TN('rm.turn_of', { name: bold(nameOf(r.turn_seat)), t: timer() })),
+          r.last && el('span', { class: 'muted', text: T('th.threw', { name: nameOf(r.last.seat), roll: r.last.roll }) }));
+      }
+      stage.append(banner);
+
+      // players
+      const opps = el('ul', { class: 'opps', 'aria-label': T('rm.players') });
+      for (const sd of r.sides) {
+        const p = v.players.find(x => x.seat === sd.seat) || { seat: sd.seat, name: '?', score: 0 };
+        const waiting = r.pawns.filter(pw => pw.seat === sd.seat && pw.pos === -1).length;
+        opps.append(el('li', { class: 'opp' + (sd.seat === r.turn_seat ? ' opp-turn' : '') },
+          el('div', { class: 'player-head' }, el('span', { class: `th-dot th-p${sd.side}`, 'aria-hidden': 'true' }),
+            el('span', { class: 'seat-name', text: p.name }), badges(p)),
+          el('span', { class: 'muted', text: `${T('th.home_n', { n: sd.home })} · ${T('th.waiting_n', { n: waiting })}` }),
+          el('span', { class: 'muted', text: sd.captured ? '🔓 ' + T('th.unlocked') : '🔒 ' + T('th.locked') }),
+          el('span', { class: 'opp-score', text: '🏆 ' + p.score })));
+      }
+      stage.append(opps);
+
+      // dice
+      const shownRoll = r.roll ?? (r.last ? r.last.roll : null);
+      const dice = el('section', { class: 'card th-dice' },
+        el('div', { class: 'die', role: 'img', 'aria-label': shownRoll ? String(shownRoll) : '–', text: shownRoll ?? '–' }),
+        myTurn && r.stage === 'roll' && el('button', {
+          class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('th_roll', {}, e.currentTarget),
+        }, '🎲 ' + T('th.throw')));
+      stage.append(dice);
+
+      // board
+      const movable = new Map();   // my pawn's current square -> pawn index
+      const targets = new Set();
+      let bringOut = null;
+      for (const m of r.movable) {
+        const pw = r.pawns.find(x => x.seat === me && x.i === m.i);
+        if (pw.pos === -1) bringOut = m.i;
+        else movable.set(vk(pw.rc), m.i);
+        targets.add(vk(m.rc));
+      }
+      const board = el('div', { class: 'th-board', role: 'grid', 'aria-label': T('th.board') });
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+          const key = row + ',' + col;
+          const here = r.pawns.filter(pw => pw.rc && pw.pos < 24 && vk(pw.rc) === key);
+          const inner = row > 0 && row < 4 && col > 0 && col < 4 && key !== '2,2';
+          const cls = 'th-cell' + (TH_SAFE.includes(key) ? ' th-safe' : '') + (inner ? ' th-inner' : '')
+            + (key === '2,2' ? ' th-centre' : '') + (targets.has(key) ? ' th-target' : '') + (movable.has(key) ? ' th-can' : '');
+          const dots = el('span', { class: 'th-dots' }, here.map(pw =>
+            el('span', { class: `th-dot th-p${sideOf[pw.seat]}`, title: T('th.pawn', { name: nameOf(pw.seat) }) })));
+          const label = T('th.cell', { r: row + 1, c: col + 1 });
+          board.append(movable.has(key)
+            ? el('button', { class: cls, type: 'button', role: 'gridcell', 'aria-label': `${label}: ${T('th.move_here')}`,
+              onclick: (e) => act('th_move', { pawn: movable.get(key) }, e.currentTarget) }, dots)
+            : el('div', { class: cls, role: 'gridcell', 'aria-label': label }, dots,
+              key === '2,2' && el('span', { class: 'th-home-count' }, r.sides.map(sd =>
+                sd.home ? el('span', { class: `th-dot th-p${sd.side}`, text: sd.home }) : null))));
+        }
+      }
+      stage.append(el('section', { class: 'card th-wrap' }, board,
+        bringOut !== null && el('button', { class: 'btn btn-primary', type: 'button', onclick: (e) => act('th_move', { pawn: bringOut }, e.currentTarget) },
+          '➕ ' + T('th.bring_out')),
+        el('p', { class: 'muted th-legend', text: T('th.legend') })));
+    }
+
+    // S7 Final results
+    function renderFinal(v) {
+      const rummy = v.room.game === 'rummy' || v.room.game === 'kazhutha'; // fewest points wins
+      const ranked = [...v.players].filter(p => !p.left || !rummy)
+        .sort((a, b) => (rummy ? a.score - b.score : b.score - a.score));
+      const medals = ['🥇', '🥈', '🥉'];
+      const list = el('ol', { class: 'ranking' });
+      ranked.forEach((p, i) => list.append(el('li', { class: 'rank' + (i === 0 ? ' rank-top' : '') },
+        el('span', { class: 'rank-medal', 'aria-hidden': 'true', text: medals[i] || String(i + 1) }),
+        el('span', { class: 'seat-name', text: p.name }), badges(p),
+        el('b', { class: 'rank-score', text: String(p.score) }))));
+
+      const lines = ranked.map((p, i) => `${medals[i] || (i + 1) + '.'} ${p.name} — ${p.score}`);
+      const home = location.href.replace(/room\.php.*$/, '');
+      const shareText = T('final.share_text', {
+        game: T('game.' + v.room.game), rounds: roundsLabel(v.room), lines: lines.join('\n'), url: home,
+      });
+
+      stage.append(el('section', { class: 'card stack' },
+        el('p', { class: 'eyebrow', text: T(rummy ? 'final.over_rummy' : 'final.over') }),
+        ranked.length > 0 && el('h2', { text: T('final.wins', { name: ranked[0].name }) }),
+        list,
+        v.me.is_host
+          ? el('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('rematch', {}, e.currentTarget) }, T('final.rematch'))
+          : el('p', { class: 'muted', text: T('final.waiting_host') }),
+        el('div', { class: 'share' },
+          el('a', { class: 'btn btn-wa', href: 'https://wa.me/?text=' + encodeURIComponent(shareText), target: '_blank', rel: 'noopener' }, '🟢 ', T('final.share')),
+          el('a', { class: 'btn btn-ghost', href: 'index.php', text: T('final.new_room') }))));
+    }
+
+    Object.assign(RENDER, { kallan_police: renderKP, rummy: renderRummy, kazhutha: renderKazhutha, thaayam: renderThaayam });
+    poll();
+  }
+
+  // ------------------------------------------------------------ boot
+  const page = document.body.dataset.page;
+  if (page === 'home') initHome();
+  else if (page === 'join') initJoin();
+  else if (page === 'room') initRoom();
+})();
