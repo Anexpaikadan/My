@@ -34,8 +34,9 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
 
   console.log('1. minimise in the lobby');
   const minBtn = a.getByRole('button', { name: /Minimize game/ });
-  await minBtn.waitFor({ timeout: 10000 }).catch(() => {});   // the one-thread dev server can be slow here
-  check(await minBtn.isVisible(), 'minimise button in the top bar');
+  // wait for the end state: the page arrives with a view transition, and the stage redraws as the first poll lands
+  const minShown = await minBtn.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
+  check(minShown, 'minimise button in the top bar');
   await minBtn.click();
   const bubble = a.locator('.game-bubble');
   await bubble.waitFor();                      // after the shrink animation

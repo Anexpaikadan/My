@@ -535,7 +535,7 @@ body { line-height: 1.5; }
 :root { --tabbar-h: 64px; }
 html { -webkit-tap-highlight-color: transparent; }
 @view-transition { navigation: auto; }                     /* soft page change in browsers that support it */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+/* page transitions: see step 3 at the end of this file */
 .is-app body { overscroll-behavior-y: none; }
 button, .btn, .tab, .choice { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .btn { transition: transform .08s ease-out, filter .12s; box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
@@ -1213,3 +1213,20 @@ html.show-splash .splash:focus-visible .sp-tap { outline: 3px solid var(--ink); 
 @keyframes tile-in { from { opacity: 0; translate: 0 26px; scale: .86; } }
 @keyframes bar-up { from { translate: 0 110%; } }
 @keyframes icon-bob { to { translate: 0 -4px; rotate: -3deg; } }
+
+/* ================================================================ step 3: screen transitions like an app
+   Every page change pushes: the old screen sinks back, the new one slides in. Back to the menu slides the other
+   way (a 'back' type set in layout.php). The chosen game's icon flies from the set-up pop-up into the room's
+   top bar: both carry view-transition-name: game-icon (one per page). */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-sink 240ms cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vt-push 320ms var(--ease) both; }
+html:active-view-transition-type(back)::view-transition-new(root) { animation-name: vt-push-back; }
+#game-sheet[open] .gs-icon, .topbar-home[class*="gt-"] { view-transition-name: game-icon; }
+::view-transition-group(game-icon) { animation-duration: 460ms; animation-timing-function: cubic-bezier(.3, 1.25, .5, 1); z-index: 2; }
+@keyframes vt-sink { to { opacity: 0; transform: scale(.94); } }
+@keyframes vt-push { from { opacity: 0; transform: translateX(12%); } }
+@keyframes vt-push-back { from { opacity: 0; transform: translateX(-12%); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

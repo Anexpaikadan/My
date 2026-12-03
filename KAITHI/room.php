@@ -9,13 +9,30 @@ if (!preg_match('/^[A-Z2-9]{6}$/', $code)) {
     exit;
 }
 
+// The game is known before any script runs, so the top bar shows its icon from the first frame
+// (the menu's game icon flies into it during the page transition).
+$game = null;
+try {
+    require_once __DIR__ . '/lib/db.php';
+    $g = q('SELECT game FROM rooms WHERE code = ?', [$code])->fetchColumn();
+    if (is_string($g) && preg_match('/^[a-z_]+$/', $g)) {
+        $game = $g;
+    }
+} catch (Throwable $e) {
+    $game = null;   // the page still works: app.js fills the top bar after the first poll
+}
+
 page_head(t('room.code') . ' ' . $code, 'room', [], ['code' => $code]);
 ?>
 <div class="room-shell">
   <header class="topbar">
+    <?php if ($game !== null): ?>
+    <a class="topbar-home gt-<?= h($game) ?>" data-game="<?= h($game) ?>" href="index.php" aria-label="<?= h(t('room.home')) ?>"><?= icon('game-' . $game) ?></a>
+    <?php else: ?>
     <a class="topbar-home" href="index.php" aria-label="<?= h(t('room.home')) ?>"><?= icon('home') ?></a>
+    <?php endif; ?>
     <div class="topbar-title">
-      <strong id="game-name"><?= h(t('room.loading')) ?></strong>
+      <strong id="game-name"><?= h($game !== null ? t('game.' . $game) : t('room.loading')) ?></strong>
       <span id="round-line" class="muted"></span>
     </div>
     <span class="code-pill" title="<?= h(t('room.code')) ?>"><?= h($code) ?></span>
