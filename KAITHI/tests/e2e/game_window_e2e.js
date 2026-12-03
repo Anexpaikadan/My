@@ -42,6 +42,7 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   check(await bubble.isVisible(), 'round game button appears');
   check(!(await a.locator('#stage').isVisible()), 'game is hidden');
   check(await a.locator('#chat-input').isVisible(), 'the group chat fills the screen, ready to type');
+  await a.waitForTimeout(320);                 // the 280 ms pop-in scales the button, so measure after it
   const box = await bubble.boundingBox();
   check(box && box.x < 20 && Math.abs(box.width - box.height) < 2, 'round button on the left edge');
   check(/1\/2/.test(await bubble.textContent()), 'in the lobby it shows players joined (1/2)');

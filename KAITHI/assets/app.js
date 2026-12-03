@@ -246,27 +246,90 @@
       bad: () => { tone(330, 0, 0.22, 'sawtooth', 0.06); tone(220, 0.2, 0.35, 'sawtooth', 0.06); },
     };
 
+    // ---- recorded effects (assets/sfx, Kenney CC0; see AUDIO.md). Each event has 1-3 takes; one is picked at random
+    // (never the same twice in a row) with a little pitch jitter, so repeats never sound identical.
+    const SFX = {
+      dice: ['dice-shake-1', 'dice-shake-2'], land: ['die-land-1', 'die-land-2', 'die-land-3'],
+      step: ['pawn-step-1', 'pawn-step-2', 'pawn-step-3'], capture: ['capture-1', 'capture-2'], home: ['pawn-home'],
+      play: ['card-play-1', 'card-play-2', 'card-play-3'], draw: ['card-draw-1', 'card-draw-2', 'card-draw-3'],
+      pick: ['card-pick-1', 'card-pick-2'], deal: ['deal'], fan: ['fan'], chit: ['chit-1', 'chit-2'],
+      turn: ['turn'], tick: ['tick'], tap: ['tap-1', 'tap-2'], open: ['open'], close: ['close'],
+      minimize: ['minimize'], maximize: ['maximize'], denied: ['denied'], 'msg-in': ['msg-in'], 'msg-out': ['msg-out'],
+      toggle: ['toggle'], good: ['good'], bad: ['bad'],
+    };
+    const ALIAS = { card: 'play', flip: 'deal', chat: 'msg-in' };       // older names used around the code
+    const GAP = { tick: 300, step: 60, tap: 50, 'msg-in': 250 };       // per-sound rate limit (ms)
+    const VOL = { tap: 0.55, step: 0.8, pick: 0.7, tick: 0.8 };
+    const MAX_VOICES = 8;
+    const buffers = {};
+    let loading = null;
+    let voices = 0;
+    const lastAt = {};
+    const lastTake = {};
+    function loadSfx() {
+      if (loading || !ctx) return;
+      const files = [...new Set(Object.values(SFX).flat())];
+      loading = Promise.all(files.map(f => fetch('assets/sfx/' + f + '.mp3?v=' + (window.KG_ASSET_V || ''))
+        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
+        .then(buf => { buffers[f] = buf; }).catch(() => { /* a missing file stays silent; the synth stand-in covers it */ })));
+    }
+    function playSample(name, opts = {}) {
+      const takes = SFX[name];
+      if (!takes) return false;
+      const now = performance.now();
+      if (now - (lastAt[name] || 0) < (GAP[name] ?? 35)) return true;      // rate limit: drop, don't stack
+      const ready = takes.filter(t => buffers[t]);
+      if (!ready.length) return false;
+      if (voices >= MAX_VOICES) return true;
+      let take = ready[Math.floor(Math.random() * ready.length)];
+      if (ready.length > 1 && take === lastTake[name]) take = ready[(ready.indexOf(take) + 1) % ready.length];
+      lastTake[name] = take;
+      lastAt[name] = now;
+      const src = ctx.createBufferSource();
+      src.buffer = buffers[take];
+      src.playbackRate.value = (opts.rate || 1) * (1 + (Math.random() - 0.5) * 0.08);   // ±4% pitch
+      const g = ctx.createGain();
+      g.gain.value = (opts.vol ?? 1) * (VOL[name] ?? 1);
+      src.connect(g).connect(master);
+      voices++;
+      src.onended = () => { voices--; };
+      src.start(ctx.currentTime + (opts.delay || 0));
+      return true;
+    }
+
+    // Nothing plays while the app is in the background; the sound comes back with it.
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.hidden) ctx.suspend().catch(() => {});
+      else if (on) ctx.resume().catch(() => {});
+    });
+
     // First tap of a visit: unlock audio (browsers require a tap) and play the opening theme once.
     document.addEventListener('pointerdown', () => {
       if (!on) return;
       ensure();
+      loadSfx();
       let opened = true;
       try { opened = sessionStorage.getItem('kg_opened') === '1'; sessionStorage.setItem('kg_opened', '1'); } catch { /* private mode */ }
       if (!opened && document.body.dataset.page !== 'admin') playTheme('open');
     });
 
     return {
-      play(name) {
+      play(name, opts) {
         if (!on) return;
         if (THEMES[name]) { playTheme(name); return; }
         if (!ctx || ctx.state !== 'running') return;
-        try { SHORT[name](); } catch { /* never break the game for a beep */ }
+        name = ALIAS[name] || name;
+        try {
+          if (!playSample(name, opts) && SHORT[name]) SHORT[name]();   // synth only until the file has loaded
+        } catch { /* never break the game for a sound */ }
       },
       get on() { return on; },
       toggle() {
         on = !on;
         store.set('kg_sound', on ? 'on' : 'off');
-        if (on) ensure();
+        if (on) { ensure(); loadSfx(); }
         else {
           if (bus) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
           if (fileAudio) { fileAudio.pause(); fileAudio = null; }
@@ -275,6 +338,40 @@
       },
     };
   })();
+
+  // A soft tap for any button that has no sound of its own (sheet tiles open, dice shake, minimise, the toggle...).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button, .btn');
+    if (!b || b.disabled || b.matches('[data-sfx], [data-sound-toggle], #min-btn, .game-tile, .game-bubble')) return;
+    Sound.play('tap');
+  }, true);
+
+  // ---- something broke in the page: a calm card instead of a frozen screen. One card at a time; network
+  // refusals already show a toast, so only real script errors come here.
+  let errCard = null;
+  function showErrorCard(detail) {
+    if (errCard) return;
+    const text = String(detail && (detail.stack || detail.message) || detail || 'Unknown error').slice(0, 1500)
+      + '\n' + location.pathname + ' · ' + navigator.userAgent;
+    const copy = el('button', { class: 'btn btn-ghost', type: 'button', onclick: async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = T('err.copied'); } catch { /* no clipboard */ }
+    } }, T('err.copy'));
+    errCard = el('div', { class: 'err-card', role: 'alertdialog', 'aria-labelledby': 'err-title', 'aria-describedby': 'err-body' },
+      el('h2', { id: 'err-title' }, T('err.title')),
+      el('p', { id: 'err-body' }, T('err.body')),
+      el('div', { class: 'err-actions' },
+        el('button', { class: 'btn btn-primary', type: 'button', onclick: () => location.reload() }, T('err.retry')),
+        copy,
+        el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { errCard.remove(); errCard = null; } }, T('common.close'))));
+    document.body.append(errCard);
+    errCard.querySelector('.btn-primary').focus();
+  }
+  window.addEventListener('error', (e) => {
+    if (!e.error && e.target && e.target !== window) return;   // a missing image or sound, not a crash
+    showErrorCard(e.error || e.message);
+  });
+  window.addEventListener('unhandledrejection', (e) => showErrorCard(e.reason));
+  window.KG_ERROR = showErrorCard;
 
   window.KG_SOUND = Sound; // handy for checking sounds from the browser console
 
@@ -289,7 +386,7 @@
   }
   document.addEventListener('click', (e) => {
     if (!e.target.closest('[data-sound-toggle]')) return;
-    if (Sound.toggle()) Sound.play('chat');
+    if (Sound.toggle()) Sound.play('toggle');
     paintSoundButtons();
   });
   document.addEventListener('DOMContentLoaded', paintSoundButtons);
@@ -380,6 +477,7 @@
       $('#gs-title').textContent = tile.querySelector('.gt-name').textContent;
       $('#gs-icon').replaceChildren(tile.querySelector('.gt-icon svg').cloneNode(true));
       sheet.className = 'game-sheet gt-' + tile.dataset.game;
+      Sound.play('open');
       if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
       if (!calmHome.matches && sheet.animate) {
         sheet.animate([{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
@@ -393,7 +491,7 @@
     form.querySelectorAll('.game-tile').forEach(t => t.addEventListener('click', () => openSheet(t)));
     sheet.querySelector('[data-close]').addEventListener('click', closeSheet);
     sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });   // tap on the dimmed backdrop
-    sheet.addEventListener('close', () => { opener?.focus({ preventScroll: true }); });
+    sheet.addEventListener('close', () => { Sound.play('close'); opener?.focus({ preventScroll: true }); });
     syncGame();
 
     form.addEventListener('submit', async (e) => {
@@ -935,7 +1033,7 @@
       if (!r) return;
       const newRound = !pr || pr.no !== r.no || (prev && prev.room.status !== v.room.status);
       if (v.room.game === 'kallan_police') {
-        if (newRound) Sound.play('flip');
+        if (newRound) Sound.play('chit');
         if (r.phase === 'guess' && r.police_seat === me && (newRound || pr.phase !== 'guess')) {
           setTimeout(() => Sound.play('turn'), 300);
           buzz(120);
@@ -953,9 +1051,9 @@
         const wasMyTurn = pr && !newRound && pr.phase === 'turns' && pr.turn_seat === me && (kz || pr.stage === 'roll');
         const lastChanged = pr && JSON.stringify(pr.last) !== JSON.stringify(r.last);
         if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); }
-        else if (lastChanged && r.last && (r.last.type === 'cut' || r.last.captured)) Sound.play('bad');
-        else if (lastChanged || (kz && pr && !newRound && pr.trick.length !== r.trick.length)) Sound.play('card');
-        else if (newRound) Sound.play('flip');
+        else if (kz && lastChanged && r.last && r.last.type === 'cut') Sound.play('bad');
+        else if (kz && (lastChanged || (pr && !newRound && pr.trick.length !== r.trick.length))) Sound.play('play');
+        else if (newRound) Sound.play('deal');                  // dice-game moves sound through Feel (step, capture, home)
       } else {
         if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
           Sound.play(r.result && r.result.winner_seat === me ? 'win' : 'lose');
@@ -965,8 +1063,8 @@
         const myTurn = r.phase === 'turns' && r.turn_seat === me && !r.my_out;
         const wasMyTurn = pr && pr.phase === 'turns' && pr.turn_seat === me && !newRound;
         if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); }
-        else if (pr && !newRound && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) Sound.play('card');
-        else if (newRound) Sound.play('flip');
+        else if (pr && !newRound && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) Sound.play('play');
+        else if (newRound) Sound.play('deal');
       }
     }
 
@@ -1023,6 +1121,7 @@
       if (m && !minimized) chatWasOpen = chat.classList.contains('is-open');
       const was = minimized;
       minimized = m;
+      if (!quiet && was !== m) Sound.play(m ? 'minimize' : 'maximize');
       try { sessionStorage.setItem(minKey, m ? '1' : '0'); } catch { /* private mode */ }
       // the game window shrinks into the round button, and grows back out of it
       const animate = !quiet && was !== m && stage.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1116,14 +1215,26 @@
 
     // ---- actions
     async function act(action, body, btn) {
+      if (action === 'th_roll' || action === 'ld_roll') Sound.play('dice');     // the shake starts on the press
       busy(btn, true);
       try {
         await api(action, { body: { code: S.code, action_id: actionId(), ...body } });
-        if (action === 'rummy_draw' || action === 'rummy_discard') Sound.play('card');
+        if (action === 'rummy_draw') Sound.play('draw');
+        else if (action === 'rummy_discard' || action === 'kz_play') Sound.play('play');
         pollNow();
       } catch (ex) {
+        denied(btn);
         toast(errText(ex));
         busy(btn, false);
+      }
+    }
+
+    /** A refused action: the denied sound and a small head-shake on the button. */
+    function denied(btn) {
+      Sound.play('denied');
+      if (btn && btn.animate && !calm.matches) {
+        btn.animate([{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' },
+          { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
       }
     }
 
@@ -1141,6 +1252,7 @@
     async function sendChat(text) {
       try {
         await api('chat', { body: { code: S.code, body: text, action_id: actionId() } });
+        Sound.play('msg-out');
         pollNow();
         return true;
       } catch (ex) {
@@ -1340,6 +1452,72 @@
       },
     };
 
+    // ---- weight of a move: a plain move ticks along, a capture hits hard (shake, ring, buzz), a pawn home bursts.
+    // Sounds play with reduced motion too; only the movement is skipped.
+    const Feel = {
+      lastKey: null,
+      after(v) {
+        const r = v.round;
+        const g = v.room.game;
+        if (!r || (g !== 'ludo' && g !== 'thaayam') || !r.last || r.last.pawn == null) return;
+        const key = JSON.stringify([r.id, r.last]);
+        const first = this.lastKey === null;
+        if (key === this.lastKey) return;
+        this.lastKey = key;
+        if (first) return;                                      // opening the room: nothing just happened
+        const l = r.last;
+        const hop = g === 'ludo' && l.from >= 0;
+        const steps = hop ? Math.max(1, Math.min(l.to, 55) - l.from) : 1;
+        const dur = calm.matches ? 0 : (hop ? Math.max(260, steps * 110) : 420);
+        for (let i = 0; i < steps; i++) setTimeout(() => Sound.play('step'), calm.matches ? 0 : i * 110);
+        const home = g === 'ludo' ? l.home : l.to === 24;
+        setTimeout(() => {
+          const pawn = stage.querySelector(`[data-flip="p${l.seat}-${l.pawn}"]`);
+          if (l.captured) {
+            Sound.play('capture');
+            buzz(l.seat === v.me.seat ? 40 : 90);
+            this.shake();
+            this.ring(pawn);
+          }
+          if (home) {
+            Sound.play('home');
+            this.burst(stage.querySelector('.ld-centre, .th-centre'), l.seat, v);
+          }
+        }, dur);
+      },
+      shake() {
+        const b = stage.querySelector('.ld-board, .th-board');
+        if (!b || calm.matches || !b.animate) return;
+        b.animate([{ transform: 'none' }, { transform: 'translate(-5px, 2px)' }, { transform: 'translate(4px, -2px)' },
+          { transform: 'translate(-2px, 1px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+      },
+      ring(at) {
+        if (!at || calm.matches) return;
+        const b = at.getBoundingClientRect();
+        const n = el('span', { class: 'fx-ring', 'aria-hidden': 'true', style: `left:${b.left + b.width / 2}px;top:${b.top + b.height / 2}px` });
+        document.body.append(n);
+        n.animate([{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 1 }, { transform: 'translate(-50%, -50%) scale(2.6)', opacity: 0 }],
+          { duration: 480, easing: 'cubic-bezier(.2, .8, .2, 1)' }).finished.then(() => n.remove(), () => n.remove());
+      },
+      burst(at, seat, v) {
+        if (!at || calm.matches) return;
+        const sd = (v.round.sides || []).find(x => x.seat === seat);
+        const colour = sd ? `var(--p${sd.side})` : 'var(--brand)';
+        const b = at.getBoundingClientRect();
+        const cx = b.left + b.width / 2;
+        const cy = b.top + b.height / 2;
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          const d = 34 + Math.random() * 26;
+          const n = el('span', { class: 'fx-spark', 'aria-hidden': 'true', style: `left:${cx}px;top:${cy}px;background:${i % 3 ? colour : 'var(--accent)'}` });
+          document.body.append(n);
+          n.animate([{ transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+            { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(.3)`, opacity: 0 }],
+          { duration: 560 + Math.random() * 160, easing: 'cubic-bezier(.2, .8, .2, 1)' }).finished.then(() => n.remove(), () => n.remove());
+        }
+      },
+    };
+
     /** A die with real pips. Rolls (tumbles through faces) when $roll is new. */
     const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
     function dieEl(n) {
@@ -1360,6 +1538,7 @@
       const fresh = thrown && lastRollKey !== null && key !== lastRollKey;
       lastRollKey = key;
       const d = stage.querySelector('.die-pips');
+      if (fresh && d) Sound.play('land', { delay: calm.matches ? 0 : 0.32 });
       if (!fresh || !d || calm.matches || !d.animate) return;
       const final = r.roll ?? r.last.roll;
       let k = 0;
@@ -1406,6 +1585,7 @@
       else if (v.room.status === 'playing') RENDER[v.room.game](v);
       else if (v.room.status === 'finished') renderFinal(v);
       else renderGone(T('room.closed'));
+      Feel.after(v);
       Motion.after(v, before);
       rollIfNew(v);
     }
@@ -1715,7 +1895,7 @@
       // my hand
       const handCard = c => cardEl(c, w, {
         selectable: true, selected: RM.sel.has(c), fresh: c === r.last_drawn,
-        onclick: () => { RM.sel.has(c) ? RM.sel.delete(c) : RM.sel.add(c); render(); },
+        onclick: () => { RM.sel.has(c) ? RM.sel.delete(c) : RM.sel.add(c); Sound.play('pick'); render(); },
       });
       const hand = el('section', { class: 'card hand', 'aria-label': T('rm.your_cards') });
       let pure = 0, seqs = 0, bad = 0;
@@ -1894,7 +2074,7 @@
       const dice = el('section', { class: 'card th-dice' },
         dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
-          class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('th_roll', {}, e.currentTarget),
+          class: 'btn btn-primary btn-lg', type: 'button', 'data-sfx': 'dice', onclick: (e) => act('th_roll', {}, e.currentTarget),
         }, icon('dice'), T('th.throw')));
 
       // board
@@ -2010,7 +2190,7 @@
       const dice = (el('section', { class: 'card th-dice ld-dice' },
         dieEl(shownRoll),
         myTurn && r.stage === 'roll' && el('button', {
-          class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('ld_roll', {}, e.currentTarget),
+          class: 'btn btn-primary btn-lg', type: 'button', 'data-sfx': 'dice', onclick: (e) => act('ld_roll', {}, e.currentTarget),
         }, icon('dice'), T('th.throw'))));
 
       // what I can move

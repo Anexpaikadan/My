@@ -185,7 +185,18 @@ function render(v) {
 - Emoji stay only where they are content: chat reactions, system chat lines, medals in result text. The tab bar keeps its own inline SVG (`tab_icon()`).
 - If an emoji or icon carries meaning, its button gets an `aria-label` without the emoji.
 - App icons and the OG image are **generated** by `php tools/make_icons.php` and `php tools/make_og.php`. Don't hand-edit the PNGs.
-- Sounds are made by Web Audio at runtime. To swap a sound, drop a licensed file into `assets/sounds/` and list it in `sounds.json` (see that folder's README.txt).
+- **Sound effects** are recorded CC0 samples in `assets/sfx/*.mp3`. They are listed in `SFX` inside `Sound` in `assets/app.js`, and their sources and sizes are in `AUDIO.md`.
+  - Each event gets 1 to 3 takes, a ±4% pitch change, a rate limit, and a limit of 8 voices.
+  - Call `Sound.play('<event>', { delay })`. Never call `new Audio()` from game code.
+  - To add a sound:
+    1. process it with the game-asset-pipeline skill (`process_sfx.py`);
+    2. add the takes to `SFX`;
+    3. add a row to `AUDIO.md`.
+  - Only sounds that are free for commercial use with no credit required (CC0 or the Pixabay/Mixkit licences).
+- **Themes:** win, lose, start, caught and open are still Web Audio synth tones. An owner can override one by dropping a file into `assets/sounds/` and listing it in `sounds.json` (see that folder's README.txt).
+- **Move weight:** in Ludo and Thaayam, `Feel` (in app.js) plays `step` for each square. A capture adds a board shake, a ring at the pawn and a buzz. A pawn reaching home adds sparks.
+  - With reduced motion the movement is skipped but the sound stays.
+- **Script errors:** a script error shows the error card (`showErrorCard`, `.err-card`), with Reload, Copy details and Close. Network refusals stay as toasts.
 - There is no CDN for our own files. Hostinger serves them directly, and the service worker caches them by `ASSET_VERSION`.
 - **Clean-room rule:** never copy another app's name, logo, board art, pawns, dice, sounds or coins (Ludo King included). Rebuild the mechanics and draw your own art.
 

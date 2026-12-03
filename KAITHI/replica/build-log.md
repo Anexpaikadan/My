@@ -223,3 +223,28 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   - Browser: ludo 19/19, game_window 22/22, voice 21/21, motion 8/8.
   - Rules: ludo_rules 42/42.
   - API: ludo_api 27/27, api 58/58.
+
+## v24: recorded sound, move weight, error card
+
+- **Recorded sound effects:** 37 CC0 sound files from Kenney (casino, interface and RPG packs), processed with the game-asset-pipeline skill.
+  - Size: 376 KB raw → 128 KB shipped.
+  - Sources and settings are in `AUDIO.md`.
+- **The sound engine:**
+  - Web Audio sample playback with 1–3 takes per event, never the same take twice in a row, and ±4% pitch.
+  - A rate limit for each sound, and at most 8 sounds at once.
+  - Audio pauses when the tab is hidden.
+  - A synth tone plays until the files have decoded.
+- **Wired to the game:**
+  - Throw: the dice shake, then the die lands.
+  - Each square a pawn passes: a step.
+  - Capture (shake, ring, buzz) and pawn home (sparks).
+  - Cards: draw, play, pick and deal; Kallan-Police chits.
+  - Refused actions: the denied sound and a button shake.
+  - Minimise and maximise, opening and closing the game sheet, a tap on other buttons, and chat sent.
+- **Error card:** shown for script errors and unhandled rejections, with Reload, Copy details and Close. In English and Malayalam.
+- **Toast:** no longer a pill; it wraps neatly onto two lines.
+- **Phone performance** (390×844 at 3×, CPU 4× slower):
+  - Home and the Ludo room: median frame 16.7 ms, worst 16.8 ms, nothing over 50 ms.
+  - The Throw button reacts in 5 ms.
+  - Minimise to the round button takes 259 ms, including the 200 ms animation.
+- `ASSET_VERSION` is 24.

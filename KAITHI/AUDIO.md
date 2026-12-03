@@ -1,0 +1,91 @@
+# KAITHI sound effects
+
+All 37 files in `assets/sfx/` are cut from three **Kenney** packs, which are **CC0 1.0** (public domain).
+They are free for commercial use and need no credit. We credit Kenney here anyway.
+We took the files from the CC0 mirror on GitHub (`opengameart-kenney-sound-effect`) and checked their hashes,
+because kenney.nl and the other sound sites are blocked from the build machine.
+
+No sounds come from Ludo King or any other game.
+
+## How the files were processed
+
+We used the `game-asset-pipeline` skill (`process_sfx.py`) on each file:
+
+- trim the silence at the start;
+- cut to a maximum length, with a short fade at the end;
+- normalise to the peak level for that sound;
+- mono, 44.1 kHz, MP3 at about 64 kbps.
+
+**Total size:** 375,971 bytes raw (OGG) → **127,826 bytes** shipped (MP3).
+
+| File | Pack | Original file | Max length | Peak | Raw bytes | Shipped bytes |
+|---|---|---|---|---|---|---|
+| `bad.mp3` | Kenney Interface Sounds | `error_006.ogg` | 0.4 s | -4 dB | 8,288 | 3,805 |
+| `capture-1.mp3` | Kenney Casino Audio | `chips-collide-1.ogg` | 0.35 s | -1 dB | 6,356 | 1,924 |
+| `capture-2.mp3` | Kenney Casino Audio | `chips-collide-3.ogg` | 0.35 s | -1 dB | 6,301 | 1,715 |
+| `card-draw-1.mp3` | Kenney Casino Audio | `card-slide-1.ogg` | 0.45 s | -4 dB | 8,833 | 4,223 |
+| `card-draw-2.mp3` | Kenney Casino Audio | `card-slide-2.ogg` | 0.45 s | -4 dB | 9,042 | 4,223 |
+| `card-draw-3.mp3` | Kenney Casino Audio | `card-slide-3.ogg` | 0.45 s | -4 dB | 9,164 | 4,223 |
+| `card-pick-1.mp3` | Kenney Casino Audio | `card-slide-6.ogg` | 0.3 s | -10 dB | 8,780 | 2,969 |
+| `card-pick-2.mp3` | Kenney Casino Audio | `card-slide-7.ogg` | 0.3 s | -10 dB | 9,580 | 2,969 |
+| `card-play-1.mp3` | Kenney Casino Audio | `card-place-1.ogg` | 0.45 s | -3 dB | 9,624 | 4,223 |
+| `card-play-2.mp3` | Kenney Casino Audio | `card-place-2.ogg` | 0.45 s | -3 dB | 8,046 | 3,805 |
+| `card-play-3.mp3` | Kenney Casino Audio | `card-place-3.ogg` | 0.45 s | -3 dB | 11,503 | 4,223 |
+| `chit-1.mp3` | Kenney RPG Audio | `bookFlip1.ogg` | 0.55 s | -4 dB | 18,248 | 5,059 |
+| `chit-2.mp3` | Kenney RPG Audio | `bookFlip2.ogg` | 0.55 s | -4 dB | 12,393 | 4,014 |
+| `close.mp3` | Kenney Interface Sounds | `close_002.ogg` | 0.25 s | -8 dB | 14,752 | 2,551 |
+| `deal.mp3` | Kenney Casino Audio | `card-shuffle.ogg` | 1.4 s | -4 dB | 30,002 | 11,746 |
+| `denied.mp3` | Kenney Interface Sounds | `error_004.ogg` | 0.25 s | -5 dB | 6,393 | 1,297 |
+| `dice-shake-1.mp3` | Kenney Casino Audio | `dice-shake-1.ogg` | 0.9 s | -5 dB | 19,388 | 7,776 |
+| `dice-shake-2.mp3` | Kenney Casino Audio | `dice-shake-2.ogg` | 0.9 s | -5 dB | 19,976 | 7,776 |
+| `die-land-1.mp3` | Kenney Casino Audio | `die-throw-1.ogg` | 0.6 s | -2 dB | 8,410 | 3,596 |
+| `die-land-2.mp3` | Kenney Casino Audio | `die-throw-2.ogg` | 0.6 s | -2 dB | 9,824 | 5,059 |
+| `die-land-3.mp3` | Kenney Casino Audio | `die-throw-3.ogg` | 0.6 s | -2 dB | 10,018 | 5,268 |
+| `fan.mp3` | Kenney Casino Audio | `card-fan-1.ogg` | 0.7 s | -4 dB | 12,489 | 6,104 |
+| `good.mp3` | Kenney Interface Sounds | `confirmation_001.ogg` | 0.4 s | -4 dB | 8,968 | 2,969 |
+| `maximize.mp3` | Kenney Interface Sounds | `maximize_003.ogg` | 0.3 s | -7 dB | 11,748 | 2,133 |
+| `minimize.mp3` | Kenney Interface Sounds | `minimize_003.ogg` | 0.3 s | -7 dB | 11,739 | 2,342 |
+| `msg-in.mp3` | Kenney Interface Sounds | `pluck_001.ogg` | 0.2 s | -9 dB | 6,317 | 1,297 |
+| `msg-out.mp3` | Kenney Interface Sounds | `drop_002.ogg` | 0.2 s | -9 dB | 6,411 | 2,133 |
+| `open.mp3` | Kenney Interface Sounds | `open_002.ogg` | 0.25 s | -8 dB | 14,975 | 2,551 |
+| `pawn-home.mp3` | Kenney Interface Sounds | `confirmation_002.ogg` | 0.6 s | -3 dB | 14,169 | 4,850 |
+| `pawn-step-1.mp3` | Kenney Casino Audio | `chip-lay-1.ogg` | 0.2 s | -9 dB | 5,720 | 1,506 |
+| `pawn-step-2.mp3` | Kenney Casino Audio | `chip-lay-2.ogg` | 0.2 s | -9 dB | 6,123 | 2,133 |
+| `pawn-step-3.mp3` | Kenney Casino Audio | `chip-lay-3.ogg` | 0.2 s | -9 dB | 6,327 | 2,133 |
+| `tap-1.mp3` | Kenney Interface Sounds | `click_002.ogg` | 0.12 s | -12 dB | 4,275 | 670 |
+| `tap-2.mp3` | Kenney Interface Sounds | `click_003.ogg` | 0.12 s | -12 dB | 4,371 | 670 |
+| `tick.mp3` | Kenney Interface Sounds | `tick_002.ogg` | 0.1 s | -8 dB | 4,514 | 670 |
+| `toggle.mp3` | Kenney Interface Sounds | `toggle_002.ogg` | 0.2 s | -8 dB | 8,056 | 1,715 |
+| `turn.mp3` | Kenney Interface Sounds | `bong_001.ogg` | 0.4 s | -3 dB | 4,848 | 1,506 |
+
+## How the game plays them (`Sound` in `assets/app.js`)
+
+- **Loading:** the files load and decode after the player's first tap (browsers block audio before that).
+- **Several takes:** each event has one to three takes, and the same take never plays twice in a row.
+  Each play also varies the pitch by ±4%.
+- **Limits:**
+  - each sound has a rate limit (for example, `tick` 300 ms and `step` 60 ms);
+  - at most 8 sounds play at once.
+- **Hidden tab:** audio pauses when the tab is hidden.
+- **Fallback:** until a file has decoded, a short synth tone plays in its place.
+- **Still synth:** the win, lose, start, caught and open themes are still the original synth stingers.
+  They are stand-ins until recorded or composed music is added.
+
+| Event | Sound |
+|---|---|
+| Throw pressed | `dice`, then `land` when the die stops |
+| Ludo or Thaayam pawn moves | `step` for each square it passes |
+| Capture | `capture`, with a board shake, a ring at the pawn, and a buzz |
+| Pawn reaches home | `home`, with a burst of sparks in the pawn's colour |
+| Rummy draw | `draw` |
+| Rummy discard, Kazhutha card | `play` |
+| Rummy card picked | `pick` |
+| New round | `deal`; in Kallan-Police, `chit` |
+| Refused action | `denied`, and the button shakes |
+| Minimise or open the game | `minimize` / `maximize` |
+| Game sheet opens or closes | `open` / `close` |
+| Any other button | `tap` |
+| Chat sent / received | `msg-out` / `msg-in` |
+| Sound turned on | `toggle` |
+
+When the phone asks for reduced motion, the sounds still play but the shake, ring and sparks are skipped.

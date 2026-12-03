@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/i18n.php';
 
-const ASSET_VERSION = '23';
+const ASSET_VERSION = '24';
 
 /** Shared page head. $og is optional Open Graph tags for WhatsApp previews. */
 const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
@@ -36,7 +36,7 @@ function page_head(string $title, string $page, array $og = [], array $data = []
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=<?= $v ?>">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=<?= $v ?>">
 <link rel="stylesheet" href="assets/style.css?v=<?= $v ?>">
-<script>window.KG_I18N = <?= $i18n ?>;</script>
+<script>window.KG_I18N = <?= $i18n ?>; window.KG_ASSET_V = <?= json_encode(ASSET_VERSION) ?>;</script>
 <?php foreach ($scripts as $src): ?>
 <script src="<?= h($src) ?>" defer></script>
 <?php endforeach; ?>

@@ -276,8 +276,8 @@ input:not([type=radio]):focus { outline: none; box-shadow: var(--focus); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--chat-bar) + var(--s4) + env(safe-area-inset-bottom)); transform: translateX(-50%);
-  background: var(--ink); color: var(--bg); padding: var(--s2) var(--s4); border-radius: var(--radius-pill);
-  z-index: 20; max-width: calc(100vw - var(--s6));
+  background: var(--ink); color: var(--bg); padding: var(--s2) var(--s4); border-radius: 18px;
+  z-index: 20; width: max-content; max-width: calc(100vw - var(--s6)); text-align: center; line-height: 1.35;
 }
 @media (min-width: 900px) { .toast { bottom: var(--s5); } }
 
@@ -1119,3 +1119,21 @@ body.game-min[data-page="room"] .chat { height: auto; min-height: 0; }
   .gt-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .app-page .hero > p, .app-credits { display: none; }
 }
+
+/* ---- move weight: capture ring and pawn-home sparks (added to <body>, so never clipped by the board) */
+.fx-ring { position: fixed; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--danger, #e5484d);
+  pointer-events: none; z-index: 60; }
+.fx-spark { position: fixed; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 60;
+  box-shadow: 0 0 6px currentColor; }
+@media (prefers-reduced-motion: reduce) { .fx-ring, .fx-spark { display: none } }
+
+/* ---- error card: shown when a script error would otherwise freeze the page */
+.err-card { position: fixed; z-index: 100; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: min(92vw, 420px); padding: 18px 18px 14px; border-radius: 16px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 12px 40px rgba(0,0,0,.28);
+  border: 1px solid var(--line); animation: err-in .22s cubic-bezier(.2,.8,.2,1); }
+.err-card h2 { margin: 0 0 6px; font-size: 1.05rem }
+.err-card p { margin: 0 0 12px; color: var(--ink-2); font-size: .92rem }
+.err-actions { display: flex; flex-wrap: wrap; gap: 8px }
+@keyframes err-in { from { opacity: 0; transform: translate(-50%, 12px) } }
+@media (prefers-reduced-motion: reduce) { .err-card { animation: none } }
