@@ -128,3 +128,36 @@ Hardest parts: (1) the board drawing and path mapping on a 15×15 grid, readable
 (2) rule edge cases (exact throw, three 6s, extra-throw chains, auto-move with one choice) — needs a full rules test;
 (3) board rotation so every player sees their colour at the bottom-left, with pawns in the right place for everyone.
 **Size: S–M** (a few days), because Thaayam's engine, timers, auto-moves and views are reused.
+
+## 12. Reference app: Ludo King (Play Store `com.ludo.king`)
+
+Listing: https://play.google.com/store/apps/details?id=com.ludo.king — **not opened**: this session's network
+blocks play.google.com. The list below is from general knowledge of its public store listing and marketing,
+**not verified**; check it against the listing on your phone before relying on it. Nothing from the app
+(name, crown/logo, board art, dice, pawns, sounds, coins) goes into KAITHI. We match what players can **do**.
+
+| what players get in Ludo King (unverified) | KAITHI today / plan | row |
+| --- | --- | --- |
+| Play online with strangers | "Play online" quick match exists; add Ludo | L14 |
+| Play with friends in a private room with a code | rooms + WhatsApp link exist | L01 |
+| Voice chat with friends in private rooms | **done** (voice bar, private rooms only) | V01 |
+| Chat and emoji / quick messages in game | done; strangers get quick chat only | F13, F43 |
+| Play vs computer (offline) | not in KAITHI: every game needs people | L22 |
+| Local pass-and-play on one phone | not in KAITHI | L23 |
+| Quick mode (faster game) | planned as an option | L20 |
+| Team-up mode (2 vs 2) | not planned | L24 |
+| 5–6 player board | not planned (4 max) | L25 |
+| Snakes & Ladders as a second game | separate game, not part of Ludo | L26 |
+| Themes / board skins | KAITHI has one night theme | L27 |
+| Coins, bets, shop, ads | **skip**: KAITHI is points-only, no ads | L21 |
+
+### What KAITHI already does better for a WhatsApp gang
+- No install or sign-up: a WhatsApp link opens the room in the browser; the app install is optional.
+- Malayalam throughout, and four Kerala games next to Ludo in the same room (rematch into another game later).
+- No coins, ads or betting pressure.
+
+### Worth adding (beyond the plan above)
+1. **Play vs computer** (L22): fills a room with bots so 1–3 friends can still start. The auto-move code for
+   players who left is half of a bot already. Biggest win.
+2. **Quick mode** (L20): 2 pawns each, games of 5–8 minutes. Matters on phones.
+3. **Team-up 2 vs 2** (L24): fits voice chat well; small rule change (partners sit opposite, a team wins together).

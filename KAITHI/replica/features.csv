@@ -72,3 +72,9 @@ L18,ludo,Colour-blind safe (shape marks on yards and pawns),should,no,
 L19,ludo,Blocks (two own pawns block a square),could,no,house rule; off by default
 L20,ludo,Quick mode (2 pawns or first-home wins),could,no,later option
 L21,ludo,Other Ludo apps' names / art / sounds / coins,could,skip,owned by those apps; KAITHI is points-only
+L22,ludo,Play vs computer (bots fill empty seats),should,no,reuse auto-move for players who left; seen in reference app (unverified)
+L23,ludo,Pass-and-play on one phone,could,no,seen in reference app (unverified)
+L24,ludo,Team-up mode 2 vs 2,could,no,seen in reference app (unverified); pairs well with voice
+L25,ludo,5-6 player board,could,no,seen in reference app (unverified); needs a different board
+L26,ludo,Snakes & Ladders,could,no,separate game; seen in reference app (unverified)
+L27,ludo,Board themes,could,no,KAITHI keeps its own night theme for now
