@@ -749,3 +749,62 @@ button.vchip { cursor: pointer; }
 .ld-wrap { padding: var(--s2); }
 .ld-dice { padding: var(--s3); }
 .ld-dice .die { width: 52px; height: 52px; font-size: 1.6rem; }
+
+/* ---------------------------------------------------------------- game window + round "game bubble"
+   Game open: the game fills the room like a window. Minimised: the room is the group (voice bar + full chat)
+   and the game waits in a round button on the left edge. */
+:root {
+  --bubble: 64px;
+  --bubble-bg: #1a2438;        /* surface-2 */
+  --bubble-ring: #d9a42b;      /* kasavu gold, so the button stands out on the dark chat */
+  --bubble-mine: #f2a53a;      /* brand: your turn */
+  --bubble-mine-ink: #1a1206;
+  --bubble-urgent: #c42f37;    /* danger: 5 s or less */
+  --bubble-urgent-ink: #ffffff;
+}
+.game-bubble {
+  position: fixed; left: var(--s2); top: 40%; z-index: 30;
+  width: var(--bubble); height: var(--bubble); padding: 0; border-radius: 50%;
+  display: grid; place-items: center; grid-template-rows: 1fr auto; align-content: center;
+  background: var(--bubble-bg); color: var(--ink); font: inherit;
+  border: 3px solid var(--bubble-ring); box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
+  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.game-bubble:focus-visible { outline: none; box-shadow: var(--focus), 0 8px 24px rgba(0, 0, 0, .55); }
+.gb-icon { font-size: 1.15rem; line-height: 1; margin-top: 6px; }
+.gb-secs { font-weight: 800; font-size: .95rem; line-height: 1.1; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.gb-label {
+  position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
+  white-space: nowrap; max-width: 88px; overflow: hidden; text-overflow: ellipsis;
+  padding: 1px var(--s2); border-radius: var(--radius-pill); font-size: .72rem; font-weight: 700;
+  background: var(--bubble-bg); color: var(--ink); border: 1px solid var(--bubble-ring);
+}
+.gb-label:empty { display: none; }
+.game-bubble.is-mine { background: var(--bubble-mine); color: var(--bubble-mine-ink); border-color: var(--bubble-mine); }
+.game-bubble.is-mine .gb-label { background: var(--bubble-mine); color: var(--bubble-mine-ink); border-color: var(--bubble-mine); }
+.game-bubble.is-urgent { background: var(--bubble-urgent); color: var(--bubble-urgent-ink); border-color: var(--bubble-urgent); }
+.game-bubble.is-urgent .gb-label { background: var(--bubble-urgent); color: var(--bubble-urgent-ink); border-color: var(--bubble-urgent); }
+@media (prefers-reduced-motion: no-preference) {
+  .game-bubble.is-mine { animation: gb-pulse 1.1s ease-in-out infinite; }
+}
+@keyframes gb-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 165, 58, .6), 0 8px 24px rgba(0, 0, 0, .55); }
+  50%      { box-shadow: 0 0 0 10px rgba(242, 165, 58, 0), 0 8px 24px rgba(0, 0, 0, .55); }
+}
+
+/* minimised: hide the game, the chat becomes the whole screen under the voice bar */
+.game-min .stage { display: none; }
+.game-min .room-shell { grid-template-rows: auto auto 1fr; grid-template-columns: 1fr; }
+.game-min .chat {
+  position: relative; left: auto; right: auto; bottom: auto; top: auto;
+  grid-column: 1 / -1; width: 100%; max-width: 760px; justify-self: center;
+  height: calc(100dvh - var(--topbar-h, 60px) - var(--voice-h, 0px));
+  border-radius: 0; border-top: 0; box-shadow: none;
+}
+.game-min .chat-head { cursor: default; border-bottom: 1px solid var(--line); padding-bottom: var(--s2); }
+.game-min .chat-preview, .game-min .chat-badge, .game-min .chat-chevron { display: none; }
+.game-min .chat-body { display: flex; flex: 1; min-height: 0; height: auto; }
+.game-min .msgs { padding-left: calc(var(--bubble) + var(--s5)); }   /* keep messages clear of the round button */
+@media (min-width: 900px) {
+  .game-min .chat { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+}

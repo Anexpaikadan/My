@@ -804,7 +804,7 @@
     const chatPreview = $('#chat-preview');
     const wide = window.matchMedia('(min-width: 900px)');
     let unread = 0;
-    const chatOpen = () => wide.matches || chat.classList.contains('is-open');
+    const chatOpen = () => wide.matches || chat.classList.contains('is-open') || document.body.classList.contains('game-min');
     function setChat(open) {
       chat.classList.toggle('is-open', open);
       chatToggle.setAttribute('aria-expanded', String(open || wide.matches));
@@ -819,7 +819,10 @@
       chatBadge.hidden = unread === 0;
       chatBadge.textContent = T('chat.new', { n: unread });
     }
-    chatToggle.addEventListener('click', () => { if (!wide.matches) setChat(!chat.classList.contains('is-open')); });
+    chatToggle.addEventListener('click', () => {
+      if (document.body.classList.contains('game-min')) return;
+      if (!wide.matches) setChat(!chat.classList.contains('is-open'));
+    });
     wide.addEventListener('change', () => setChat(chat.classList.contains('is-open')));
     setChat(false);
 
@@ -857,6 +860,9 @@
           S.tickedZero = false;
           render();
           if (!S.firstLoad) cue(prev, j.view);
+          // the game window pops up when the game starts
+          if (minimized && prev && prev.room.status !== 'playing' && j.view.room.status === 'playing') setMin(false, true);
+          paintBubble();
         } else if (awayChanged && S.view) {
           render();
         }
@@ -942,6 +948,7 @@
       return r.phase === 'guess' && r.police_seat === v.me.seat;
     }
     setInterval(() => {
+      if (minimized) paintBubble();
       if (S.deadlineAt == null) return;
       const left = secsLeft();
       document.querySelectorAll('[data-countdown]').forEach(n => {
@@ -954,6 +961,105 @@
       if (left === '0s' && !S.tickedZero) { S.tickedZero = true; pollNow(); }
     }, 250);
     const timer = () => el('b', { class: 'countdown', 'data-countdown': true, text: secsLeft() });
+
+    // ---- minimise the game: the room becomes the group (chat + voice), the game waits in a round button
+    // on the left edge that shows the seconds left and lights up when it is your turn. Tap it to open the game.
+    const GAME_ICON = { kallan_police: '👑', rummy: '🃏', kazhutha: '🫏', thaayam: '🎲', ludo: '🏁' };
+    const minKey = 'kg_min_' + S.code;
+    const minBtn = $('#min-btn');
+    const bubble = el('button', { class: 'game-bubble', type: 'button', hidden: true },
+      el('span', { class: 'gb-icon', 'aria-hidden': 'true' }),
+      el('span', { class: 'gb-secs', 'aria-hidden': 'true' }),
+      el('span', { class: 'gb-label', 'aria-hidden': 'true' }));
+    document.body.append(bubble);
+    let minimized = false;
+    try { minimized = sessionStorage.getItem(minKey) === '1'; } catch { /* private mode */ }
+
+    function isMyTurn(v) {
+      const r = v && v.round;
+      if (!r || v.room.status !== 'playing' || r.phase === 'scored') return false;
+      const me = v.me.seat;
+      if (v.room.game === 'kallan_police') return r.phase === 'guess' && r.police_seat === me;
+      if (v.room.game === 'rummy') return r.phase === 'turns' && r.turn_seat === me && !r.my_out;
+      return r.phase === 'turns' && r.turn_seat === me;
+    }
+
+    function setMin(m, quiet) {
+      minimized = m;
+      try { sessionStorage.setItem(minKey, m ? '1' : '0'); } catch { /* private mode */ }
+      document.body.classList.toggle('game-min', m);
+      bubble.hidden = !m;
+      minBtn.setAttribute('aria-label', T(m ? 'gw.open' : 'gw.minimize'));
+      minBtn.title = T(m ? 'gw.open' : 'gw.minimize');
+      minBtn.textContent = m ? '▢' : '▁';
+      setChat(m);
+      if (m) chatToggle.setAttribute('aria-label', T('chat.title'));   // not a toggle while it fills the screen
+      paintBubble();
+      if (m && !quiet) {
+        if (!store.get('kg_min_seen')) { store.set('kg_min_seen', '1'); toast(T('gw.hint')); }
+        $('#chat-input')?.focus({ preventScroll: true });
+      }
+      if (!m && !quiet) stage.scrollIntoView({ block: 'start' });
+    }
+    minBtn.addEventListener('click', () => setMin(!minimized));
+
+    function paintBubble() {
+      if (!minimized || !S.view) return;
+      const v = S.view;
+      const mine = isMyTurn(v);
+      const left = S.deadlineAt == null ? null : Math.max(0, Math.ceil((S.deadlineAt - performance.now()) / 1000));
+      let label = '';
+      let secs = '';
+      if (v.room.status === 'waiting') {
+        const joined = v.players.filter(p => !p.left).length;
+        secs = `${joined}/${v.room.max_players}`;
+        label = T('gw.waiting');
+      } else if (v.room.status === 'finished') {
+        secs = '🏆';
+        label = T('gw.over');
+      } else {
+        secs = left == null ? '' : String(left);
+        const r = v.round;
+        label = mine ? T('gw.your_turn')
+          : (r && r.turn_seat != null && r.phase === 'turns' ? nameOf(r.turn_seat) : (r && r.police_seat != null ? nameOf(r.police_seat) : ''));
+      }
+      bubble.querySelector('.gb-icon').textContent = GAME_ICON[v.room.game] || '🎮';
+      bubble.querySelector('.gb-secs').textContent = secs;
+      bubble.querySelector('.gb-label').textContent = label;
+      bubble.classList.toggle('is-mine', mine);
+      bubble.classList.toggle('is-urgent', mine && left != null && left <= 5);
+      bubble.setAttribute('aria-label', T('gw.bubble', {
+        game: T('game.' + v.room.game), status: label + (secs && /^\d+$/.test(secs) ? ` ${secs}s` : ''),
+      }));
+    }
+
+    // drag the button up or down the left edge; a tap (no drag) opens the game
+    (() => {
+      let startY = 0; let startTop = 0; let dragged = false; let down = false;
+      const saved = parseFloat(store.get('kg_bubble_top'));
+      if (saved >= 0 && saved <= 100) bubble.style.top = saved + '%';
+      bubble.addEventListener('pointerdown', (e) => {
+        down = true; dragged = false; startY = e.clientY; startTop = bubble.getBoundingClientRect().top;
+        bubble.setPointerCapture(e.pointerId);
+      });
+      bubble.addEventListener('pointermove', (e) => {
+        if (!down) return;
+        const dy = e.clientY - startY;
+        if (!dragged && Math.abs(dy) < 8) return;
+        dragged = true;
+        const h = bubble.offsetHeight;
+        const top = Math.min(window.innerHeight - h - 8, Math.max(8, startTop + dy));
+        bubble.style.top = (top / window.innerHeight * 100).toFixed(1) + '%';
+      });
+      bubble.addEventListener('pointerup', () => {
+        down = false;
+        if (dragged) store.set('kg_bubble_top', parseFloat(bubble.style.top));
+      });
+      bubble.addEventListener('click', (e) => {
+        if (dragged) { e.preventDefault(); dragged = false; return; }
+        setMin(false);
+      });
+    })();
 
     // ---- actions
     async function act(action, body, btn) {
@@ -1812,6 +1918,7 @@
     }
 
     Object.assign(RENDER, { kallan_police: renderKP, rummy: renderRummy, kazhutha: renderKazhutha, thaayam: renderThaayam, ludo: renderLudo });
+    setMin(minimized, true);
     poll();
   }
 

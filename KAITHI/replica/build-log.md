@@ -169,3 +169,11 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
   `tests/ludo_api_test.py` (27: turns, idempotent throws, whole 2- and 3-player games by timeouts, quick mode,
   leaver auto-play, Play online), `tests/e2e/ludo_e2e.js` (15: home options, 4 browsers each see their yard
   bottom-left, throw by keyboard, pick a pawn, Malayalam, no console errors). Earlier suites still pass.
+
+## Game window + round game bubble (2026-12-03)
+
+- Minimize button in the room's top bar turns the room into the group: voice/call bar + full-screen chat.
+  The game waits in a round button on the left edge: game icon + seconds left, amber and pulsing on your turn,
+  red in the last 5 s, players joined in the lobby, 🏆 at the end. Tap to open, drag to move (remembered).
+- The game window pops up by itself when a game starts. State is remembered per room for the session.
+- Specs: `replica/design/components.md`. Test: `tests/e2e/game_window_e2e.js` (17 checks, phone + desktop, keyboard).
