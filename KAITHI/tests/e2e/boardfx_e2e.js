@@ -4,6 +4,8 @@
 // node tests/e2e/boardfx_e2e.js   (dev server on :8080, MYSQL/DB env for the mysql CLI)
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
+const path = require('path');
+const SHOTS = path.join(__dirname, '..', '..', 'replica', 'clone-screens');
 const ROOT = process.env.KG_URL || 'http://127.0.0.1:8080/';
 const sql = q => execFileSync(process.env.MYSQL || 'mysql', ['-uroot', process.env.DB || 'kg', '-N', '-e', q]).toString().trim();
 let pass = 0, fail = 0;
@@ -109,7 +111,35 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   }
   check(await ghosts, 'a finished trick flies off the table instead of vanishing');
 
-  console.log('3. reduced motion');
+  console.log('3. Kallan-Police: chits dealt round the table, the arrest stamp');
+  const d = await player('Devu');
+  ({ code } = await a.api('room_create', { game: 'kallan_police', max_players: 4, rounds: 1 }));
+  for (const p of [b, c]) await p.api('room_join', { code });
+  await a.goto(ROOT + 'room.php?r=' + code);
+  await a.locator('#stage .card').first().waitFor();
+  await a.waitForTimeout(800);
+  const spun = watch(a, () => [...document.querySelectorAll('.table-grid .chit')].filter(n => n.getAnimations().some(an =>
+    /rotate\(-?\d{3}/.test(an.effect.getKeyframes()[0].transform || ''))).length >= 3, 9000);
+  await d.api('room_join', { code });                       // the fourth player fills the room: the round starts
+  check(await spun, 'the chits fly out from the middle of the table, spinning, one per player');
+  await a.locator('.table-grid .chit').first().waitFor();
+  await a.waitForTimeout(1500);
+  const kpBySeat = async (seat) => { for (const p of [a, b, c, d]) if ((await p.view(code)).me.seat === seat) return p; };
+  const kv0 = await a.view(code);
+  const police = await kpBySeat(kv0.round.police_seat);
+  const suspect = kv0.round.chits.find(ch => ch.seat !== kv0.round.police_seat && !ch.role) || kv0.round.chits.find(ch => ch.seat !== kv0.round.police_seat);
+  const stamped = watch(a, () => { const st = document.querySelector('.kp-stamp.is-fresh'); return st && st.getAnimations().length > 0; }, 8000);
+  const gr = await police.act('kp_guess', code, { target_seat: suspect.seat });
+  if (!gr.ok) console.log('  kp_guess:', JSON.stringify(gr));
+  check(await stamped, 'the arrest stamp slams down on the guessed chit');
+  const kv1 = await a.view(code);
+  const kind = kv1.round.guess && kv1.round.guess.correct ? 'is-caught' : 'is-miss';
+  check(await a.locator('.kp-stamp.' + kind).count() === 1, `the stamp shows ${kind === 'is-caught' ? 'handcuffs (caught)' : 'a cross (missed)'}`);
+  await a.waitForTimeout(1200);
+  check(await a.locator('.kp-stamp').count() === 1, 'the stamp stays on the board while the result shows');
+  await a.screenshot({ path: path.join(SHOTS, 'K2-arrest-stamp-390.png') });
+
+  console.log('4. reduced motion');
   const still = await player('Calm', { reducedMotion: 'reduce' });
   ({ code } = await a.api('room_create', { game: 'rummy', max_players: 3, rounds: 1 }));
   await still.api('room_join', { code });

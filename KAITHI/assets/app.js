@@ -1874,7 +1874,9 @@
         const p = v.players.find(x => x.seat === c.seat) || { seat: c.seat, name: '?', score: 0 };
         const canArrest = guessing && iAmPolice && !c.role;
         const isGuessed = r.guess && r.guess.seat === c.seat;
-        grid.append(el('li', { class: 'player' + (canArrest ? ' player-suspect' : '') + (isGuessed ? ' player-guessed' : '') },
+        const stamp = isGuessed && !guessing && el('span', { class: 'kp-stamp ' + (r.guess.correct ? 'is-caught' : 'is-miss'), 'aria-hidden': 'true' },
+          icon(r.guess.correct ? 'game-kallan_police' : 'close'));
+        grid.append(el('li', { 'data-seat': c.seat, class: 'player' + (canArrest ? ' player-suspect' : '') + (isGuessed ? ' player-guessed' : '') }, stamp,
           el('div', { class: 'player-head' }, el('span', { class: 'seat-name', text: p.name }), badges(p)),
           chitFace(c.role, `${r.no}:${c.seat}:${c.role}`),
           el('div', { class: 'player-score' },
@@ -2224,7 +2226,34 @@
       [...nodes].forEach((n, i) => Motion.enter(n, { from, turn: opts.turn ?? true, spin: opts.spin, delay: 120 + Math.min(i, 14) * 45, duration: 420 }));
       if (nodes.length) setTimeout(() => Sound.play('fan'), 140);
     }
-    function dealChits() { /* board animations step 3 */ }
+    /** Kallan-Police: the folded chits fly out from the middle of the table, spinning, one per player. */
+    function dealChits() {
+      const chits = stage.querySelectorAll('.table-grid .chit');
+      chits.forEach((n, i) => Motion.enter(n, { from: '.table-grid', turn: false, spin: i % 2 ? 200 : -200, delay: 150 + i * 110, duration: 480 }));
+      if (chits.length) setTimeout(() => Sound.play('chit'), 160);
+    }
+    /** The Police has guessed: the stamp slams down; caught = the chit shakes; missed = the real Kallan hops away. */
+    function kpReveal(v) {
+      const g = v.round.guess;
+      if (!g) return;
+      const li = stage.querySelector(`.table-grid .player[data-seat="${g.seat}"]`);
+      const st = li && li.querySelector('.kp-stamp');
+      if (st) st.classList.add('is-fresh');
+      setTimeout(() => {
+        if (g.correct) {
+          li?.querySelector('.chit')?.animate([{ transform: 'none' }, { transform: 'translateX(-6px) rotate(-3deg)' }, { transform: 'translateX(5px) rotate(2deg)' },
+            { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
+          Sound.play('capture');
+        } else {
+          stage.querySelector('.table-grid .chit-kallan')?.animate([{ transform: 'none' }, { transform: 'translateY(-10px) rotate(-6deg)', offset: .25 },
+            { transform: 'none', offset: .5 }, { transform: 'translateY(-6px) rotate(5deg)', offset: .75 }, { transform: 'none' }], { duration: 640, easing: 'ease-in-out' });
+        }
+      }, 620);
+    }
+    Motion.boardIn = function (v, prev) {
+      const pr = prev && prev.round;
+      if (v.room.game === 'kallan_police' && pr && v.round && pr.no === v.round.no && pr.phase === 'guess' && v.round.phase === 'scored') kpReveal(v);
+    };
     Motion.dealIn = function (v) {
       const g = v.room.game;
       if (g === 'rummy') dealFrom(stage.querySelectorAll('.hand .pc'), '.rm-deck');

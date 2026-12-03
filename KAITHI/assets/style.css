@@ -1283,3 +1283,20 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
 }
 .pc.is-back > * { visibility: hidden; }
 .pc[style*="--tilt"] { rotate: var(--tilt); }
+
+/* ================================================================ board animations, step 3: Kallan-Police
+   The arrest stamp sits on the guessed player's chit (rendered with the board, so it stays); .is-fresh slams it
+   down once. Caught: handcuffs in siren red. Missed: a grey cross. */
+.table-grid .player { position: relative; }
+.kp-stamp {
+  position: absolute; right: 8px; top: 34px; z-index: 2; display: grid; place-items: center;
+  width: 48px; height: 48px; border-radius: 50%; rotate: -12deg; pointer-events: none;
+  border: 3px solid var(--siren-red); color: var(--siren-red); background: rgba(10, 14, 24, .78);
+  box-shadow: 0 0 0 2px rgba(10, 14, 24, .6), 0 0 18px rgba(255, 77, 87, .35);
+}
+.kp-stamp .ico { width: 30px; height: 30px; }
+.kp-stamp.is-miss { border-color: var(--ink-2); color: var(--ink-2); box-shadow: 0 0 0 2px rgba(10, 14, 24, .6); }
+@media (prefers-reduced-motion: no-preference) {
+  .kp-stamp.is-fresh { animation: kp-slam 460ms cubic-bezier(.3, 1.5, .5, 1) 200ms both; }
+}
+@keyframes kp-slam { from { opacity: 0; scale: 2.8; rotate: -40deg; } 60% { opacity: 1; scale: .9; } }
