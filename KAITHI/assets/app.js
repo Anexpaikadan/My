@@ -222,7 +222,10 @@
       if (!on || !ensure()) return;
       if (files[name]) { playFile(name); return; }
       if (ctx.state !== 'running') { try { await ctx.resume(); } catch { return; } }
-      if (playSample(name)) return;                     // recorded tune; the synth version until it loads
+      // The opening tune plays on the very first tap, while it is still loading: wait up to 1.5 s for it.
+      const file = (SFX[name] || [])[0];
+      if (file && !buffers[file] && pending[file]) await Promise.race([pending[file], new Promise(r => setTimeout(r, 1500))]);
+      if (playSample(name)) return;                     // recorded tune; the synth version if it never loads
       if (bus) { const old = bus; old.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => old.disconnect(), 400); }
       bus = ctx.createGain();
       bus.connect(master);
@@ -254,28 +257,29 @@
       step: ['pawn-step-1', 'pawn-step-2', 'pawn-step-3'], capture: ['capture-1', 'capture-2'], home: ['pawn-home'],
       play: ['card-play-1', 'card-play-2', 'card-play-3'], draw: ['card-draw-1', 'card-draw-2', 'card-draw-3'],
       pick: ['card-pick-1', 'card-pick-2'], deal: ['deal'], fan: ['fan'], chit: ['chit-1', 'chit-2'],
-      turn: ['turn'], tick: ['tick'], tap: ['tap-1', 'tap-2'], open: ['open'], close: ['close'],
+      turn: ['turn'], tick: ['tick'], tap: ['tap-1', 'tap-2'], 'sheet-open': ['open'], 'sheet-close': ['close'],
       minimize: ['minimize'], maximize: ['maximize'], denied: ['denied'], 'msg-in': ['msg-in'], 'msg-out': ['msg-out'],
       toggle: ['toggle'], good: ['good'], bad: ['bad'],
-      win: ['win'], lose: ['lose'], start: ['start'], caught: ['caught'],   // recorded tunes (music, true pitch)
+      win: ['win'], lose: ['lose'], start: ['start'], caught: ['caught'], open: ['opening'],   // recorded tunes (music, true pitch)
     };
     const ALIAS = { card: 'play', flip: 'deal', chat: 'msg-in' };       // older names used around the code
     const GAP = { tick: 300, step: 60, tap: 50, 'msg-in': 250 };       // per-sound rate limit (ms)
-    const MUSIC = new Set(['win', 'lose', 'start', 'caught']);
+    const MUSIC = new Set(['win', 'lose', 'start', 'caught', 'open']);
     const VOL = { tap: 0.55, step: 0.8, pick: 0.7, tick: 0.8 };
     const MAX_VOICES = 8;
     const buffers = {};
     let loading = null;
+    const pending = {};
     let voices = 0;
     const lastAt = {};
     const lastTake = {};
     function loadSfx() {
       if (loading || !ctx) return;
-      const files = [...new Set(Object.values(SFX).flat())];
-      loading = Promise.all(files.map(f => fetch('assets/sfx/' + f + '.mp3?v=' + (window.KG_ASSET_V || ''))
+      const files = [...new Set(['opening', ...Object.values(SFX).flat()])];     // the opening tune is asked for first
+      loading = Promise.all(files.map(f => (pending[f] = fetch('assets/sfx/' + f + '.mp3?v=' + (window.KG_ASSET_V || ''))
         .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
         .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
-        .then(buf => { buffers[f] = buf; }).catch(() => { /* a missing file stays silent; the synth stand-in covers it */ })));
+        .then(buf => { buffers[f] = buf; }).catch(() => { /* a missing file stays silent; the synth stand-in covers it */ }))));
     }
     function playSample(name, opts = {}) {
       const takes = SFX[name];
@@ -481,7 +485,7 @@
       $('#gs-title').textContent = tile.querySelector('.gt-name').textContent;
       $('#gs-icon').replaceChildren(tile.querySelector('.gt-icon svg').cloneNode(true));
       sheet.className = 'game-sheet gt-' + tile.dataset.game;
-      Sound.play('open');
+      Sound.play('sheet-open');
       if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', '');
       if (!calmHome.matches && sheet.animate) {
         sheet.animate([{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
@@ -495,7 +499,7 @@
     form.querySelectorAll('.game-tile').forEach(t => t.addEventListener('click', () => openSheet(t)));
     sheet.querySelector('[data-close]').addEventListener('click', closeSheet);
     sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });   // tap on the dimmed backdrop
-    sheet.addEventListener('close', () => { Sound.play('close'); opener?.focus({ preventScroll: true }); });
+    sheet.addEventListener('close', () => { Sound.play('sheet-close'); opener?.focus({ preventScroll: true }); });
     syncGame();
 
     form.addEventListener('submit', async (e) => {

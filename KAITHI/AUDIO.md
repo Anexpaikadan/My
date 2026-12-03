@@ -1,6 +1,6 @@
 # KAITHI sound effects
 
-All 41 files in `assets/sfx/` are cut from four **Kenney** packs, which are **CC0 1.0** (public domain).
+All 42 files in `assets/sfx/` are cut from four **Kenney** packs, which are **CC0 1.0** (public domain).
 They are free for commercial use and need no credit. We credit Kenney here anyway.
 We took the files from the CC0 mirror on GitHub (`opengameart-kenney-sound-effect`) and checked their hashes,
 because kenney.nl and the other sound sites are blocked from the build machine.
@@ -68,6 +68,7 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 | `lose.mp3` | Kenney Short Music Jingles | `jingles_STEEL07.ogg` | 3 s | -3 dB | 22,460 | 19,480 |
 | `start.mp3` | Kenney Short Music Jingles | `jingles_STEEL10.ogg` | 3 s | -3 dB | 16,151 | 11,643 |
 | `caught.mp3` | Kenney Short Music Jingles | `jingles_STEEL04.ogg` | 3 s | -2 dB | 14,951 | 11,643 |
+| `opening.mp3` | Kenney Short Music Jingles | `jingles_STEEL12.ogg` | 3 s | -3 dB | 18,971 | 16,031 |
 
 ## How the game plays them (`Sound` in `assets/app.js`)
 
@@ -79,15 +80,18 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
   - at most 8 sounds play at once.
 - **Hidden tab:** audio pauses when the tab is hidden.
 - **Fallback:** until a file has decoded, a short synth tone plays in its place.
-- **Music:** the win, lose, start and caught tunes are recorded tunes from Kenney's **Short Music Jingles** pack (CC0).
-  All four are steel-drum versions, so they sound like one set. We picked them by pitch analysis:
+- **Music:** the opening, win, lose, start and caught tunes are recorded tunes from Kenney's **Short Music Jingles** pack (CC0).
+  All five are steel-drum versions, so they sound like one set. We picked them by pitch analysis:
   - win: tune 02, rises in a major key;
   - lose: tune 07, falls in a minor key;
   - start: tune 10, a quick run up D–E–F♯ that lands on G;
-  - caught: tune 04, a three-note drop of about nine semitones, the "busted!" sting.
+  - caught: tune 04, a three-note drop of about nine semitones, the "busted!" sting;
+  - opening: tune 12, a gentle rising five-note welcome.
+    It plays on the first tap of a visit, which is also when the files start loading.
+    So the game is asked for it first and waits up to 1.5 s for it; if it still hasn't arrived, the synth stand-in plays.
   - They play at their true pitch, without the ±4% change the effects get.
   - The old synth tunes play only until the files have loaded.
-- **Still synth:** only the app-opening theme is still the original synth stinger.
+- **No synth themes left:** every theme is recorded; the synth versions are only stand-ins until the files load.
 - **Owner override:** a file listed in `assets/sounds/sounds.json` replaces any theme, the win and lose tunes included.
 
 | Event | Sound |
@@ -102,12 +106,13 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 | New round | `deal`; in Kallan-Police, `chit` |
 | Refused action | `denied`, and the button shakes |
 | Minimise or open the game | `minimize` / `maximize` |
-| Game sheet opens or closes | `open` / `close` |
+| Game sheet opens or closes | `sheet-open` / `sheet-close` (files `open.mp3` / `close.mp3`) |
 | Any other button | `tap` |
 | Chat sent / received | `msg-out` / `msg-in` |
 | Sound turned on | `toggle` |
 | You win the game | `win` (music) |
 | You lose the game | `lose` (music) |
+| First tap of a visit | `open` (music, `opening.mp3`) |
 | A game starts | `start` (music) |
 | The Police catches the Kallan | `caught` (music) |
 

@@ -270,3 +270,14 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - **Checked in a browser:** both play their 0.91 s recordings at a playback rate of exactly 1.
 - Only the app-opening theme is still synth.
 - `ASSET_VERSION` is 26.
+
+## v27: opening music, and a fix for the sheet sound
+
+- **Opening music:** a recorded tune from the same Kenney CC0 jingles pack (steel-drum tune 12, a gentle rising welcome, 1.26 s, 16 KB).
+  - It is loaded first, and the first tap waits up to 1.5 s for it.
+  - Every theme is now recorded.
+- **Bug fixed (from v24):** the game sheet's open sound was called `open`, the same name as the opening theme. So opening the sheet played the whole opening theme. It is now `sheet-open` / `sheet-close`.
+- **Checked in a browser:**
+  - the first tap plays the 1.26 s recording with no synth;
+  - opening and closing the sheet play the 0.25 s pop.
+- `ASSET_VERSION` is 27.

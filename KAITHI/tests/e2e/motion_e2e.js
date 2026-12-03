@@ -58,8 +58,9 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   const can = await a.locator('button.ld-can').count();
   if (can) {
     const roll = await a.evaluate(() => document.querySelectorAll('.die-pips .pip.on').length);
-    const hopping = b.waitForFunction(() => [...document.querySelectorAll('[data-flip]')].some(n =>
-      n.getAnimations().some(an => an.effect.getKeyframes().length > 3)), null, { timeout: 5000, polling: 20 }).then(() => true, () => false);
+    // a throw of 1 moves one square: a single step, not a multi-square hop
+    const hopping = b.waitForFunction((min) => [...document.querySelectorAll('[data-flip]')].some(n =>
+      n.getAnimations().some(an => an.effect.getKeyframes().length > min)), roll > 1 ? 3 : 1, { timeout: 5000, polling: 20 }).then(() => true, () => false);
     await a.locator('button.ld-can.ld-sq').first().click();
     check(await hopping, `the other phones see the pawn hop square by square (throw ${roll})`);
   } else {
