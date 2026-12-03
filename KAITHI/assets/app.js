@@ -273,13 +273,20 @@
     let voices = 0;
     const lastAt = {};
     const lastTake = {};
+    let loadedN = 0;
+    let totalN = 0;
+    const progressFns = [];
     function loadSfx() {
-      if (loading || !ctx) return;
+      if (loading || !ctx) return loading;
       const files = [...new Set(['opening', ...Object.values(SFX).flat()])];     // the opening tune is asked for first
+      totalN = files.length;
+      const tick = () => { loadedN++; progressFns.forEach(fn => fn(loadedN / totalN)); };
       loading = Promise.all(files.map(f => (pending[f] = fetch('assets/sfx/' + f + '.mp3?v=' + (window.KG_ASSET_V || ''))
         .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
         .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
-        .then(buf => { buffers[f] = buf; }).catch(() => { /* a missing file stays silent; the synth stand-in covers it */ }))));
+        .then(buf => { buffers[f] = buf; }).catch(() => { /* a missing file stays silent; the synth stand-in covers it */ })
+        .finally(tick))));
+      return loading;
     }
     function playSample(name, opts = {}) {
       const takes = SFX[name];
@@ -314,16 +321,26 @@
     });
 
     // First tap of a visit: unlock audio (browsers require a tap) and play the opening theme once.
-    document.addEventListener('pointerdown', () => {
+    function welcome() {
       if (!on) return;
       ensure();
       loadSfx();
       let opened = true;
       try { opened = sessionStorage.getItem('kg_opened') === '1'; sessionStorage.setItem('kg_opened', '1'); } catch { /* private mode */ }
       if (!opened && document.body.dataset.page !== 'admin') playTheme('open');
-    });
+    }
+    document.addEventListener('pointerdown', welcome);
 
     return {
+      welcome,
+      /** Load every sound now (the splash screen calls this before the first tap); onProgress gets 0..1. */
+      preload(onProgress) {
+        if (onProgress) progressFns.push(onProgress);
+        if (!ensure()) { onProgress && onProgress(1); return Promise.resolve(); }
+        const p = loadSfx();
+        if (totalN && onProgress) onProgress(loadedN / totalN);
+        return p || Promise.resolve();
+      },
       play(name, opts) {
         if (!on) return;
         if (THEMES[name]) { playTheme(name); return; }
@@ -456,7 +473,40 @@
   }
 
   // ------------------------------------------------------------ S1 Home
+  /**
+   * Splash (index.php, once per visit): the logo builds itself while every sound loads, then "Tap to play".
+   * Players never have to wait: a tap at any moment goes straight to the menu. The tap is also the gesture
+   * that unlocks audio, so the opening tune plays at once from the preloaded file.
+   */
+  function initSplash() {
+    const sp = document.getElementById('splash');
+    const root = document.documentElement;
+    if (!sp || !root.classList.contains('show-splash')) { document.body.classList.add('home-in'); return; }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const bar = sp.querySelector('.sp-bar i');
+    const started = performance.now();
+    let gone = false;
+    const ready = () => sp.classList.add('is-ready');
+    Sound.preload(p => { if (bar) bar.style.transform = `scaleX(${Math.max(.04, p)})`; })
+      .then(() => setTimeout(ready, Math.max(0, 1300 - (performance.now() - started))));
+    setTimeout(ready, 3500);                                       // a slow line never holds the menu back
+    sp.focus({ preventScroll: true });
+    const go = () => {
+      if (gone) return;
+      gone = true;
+      try { sessionStorage.setItem('kg_splash', '1'); } catch { /* private mode */ }
+      Sound.welcome();
+      const done = () => { root.classList.remove('show-splash'); document.body.classList.add('home-in'); };
+      if (calm.matches || !sp.animate) { done(); return; }
+      sp.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.08)' }],
+        { duration: 280, easing: 'cubic-bezier(.4, 0, 1, 1)' }).finished.then(done, done);
+      setTimeout(() => document.body.classList.add('home-in'), 120);   // the menu starts building under the fade
+    };
+    sp.addEventListener('click', go);
+  }
+
   function initHome() {
+    initSplash();
     const form = $('#create-form');
     const nick = $('#nick');
     const err = $('#create-error');

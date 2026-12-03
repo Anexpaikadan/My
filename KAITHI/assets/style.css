@@ -1137,3 +1137,51 @@ body.game-min[data-page="room"] .chat { height: auto; min-height: 0; }
 .err-actions { display: flex; flex-wrap: wrap; gap: 8px }
 @keyframes err-in { from { opacity: 0; transform: translate(-50%, 12px) } }
 @media (prefers-reduced-motion: reduce) { .err-card { animation: none } }
+
+/* ================================================================ step 1: splash screen (index.php, once per visit)
+   The logo builds itself while the sounds load; "Tap to play" pulses when ready. html.show-splash is set by an
+   inline script before the first paint. */
+.splash { display: none; }
+html.show-splash .splash {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; gap: var(--s5);
+  padding: env(safe-area-inset-top) var(--s4) env(safe-area-inset-bottom);
+  border: 0; color: var(--ink); font: inherit; cursor: pointer; text-align: center;
+  background: radial-gradient(120% 70% at 50% 38%, var(--surface-2), var(--bg) 72%);
+  -webkit-tap-highlight-color: transparent;
+}
+html.show-splash .splash:focus-visible { outline: none; }
+html.show-splash .splash:focus-visible .sp-tap { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sp-icons { display: flex; gap: var(--s2); }
+.sp-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px;
+  background: var(--g); color: #0a0e18; box-shadow: 0 6px 18px color-mix(in srgb, var(--g) 45%, transparent);
+}
+.sp-icon .ico { width: 34px; height: 34px; }
+.sp-word .wordmark-name { font-size: clamp(2.8rem, 14vw, 4.4rem); }
+.sp-ch { display: inline-block; }
+.sp-load { display: grid; justify-items: center; gap: var(--s2); color: var(--ink-2); font-size: var(--fs-sm); min-height: 44px; }
+.sp-bar { width: 180px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.sp-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--brand)); transform: scaleX(.04);
+  transform-origin: left; transition: transform var(--t-med) var(--ease); }
+.sp-tap {
+  display: none; align-items: center; gap: var(--s2); min-height: 52px; padding: 0 var(--s5); border-radius: var(--radius-pill);
+  background: var(--brand); color: var(--brand-ink); font-weight: 800; font-size: var(--fs-lg);
+  box-shadow: 0 4px 0 #a86c14, 0 0 26px rgba(242, 165, 58, .35);
+}
+.sp-tap .ico { width: 22px; height: 22px; }
+.splash.is-ready .sp-load { display: none; }
+.splash.is-ready .sp-tap { display: inline-flex; }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-icon { animation: sp-pop 420ms var(--ease) both, sp-bob 2.4s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * 80ms), calc(600ms + var(--i) * 180ms); }
+  .sp-ch { animation: sp-drop 520ms cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(450ms + var(--i) * 70ms); }
+  .sp-word .wordmark-name { animation: sp-line 500ms var(--ease) 900ms both; }
+  .sp-word .wordmark-local { animation: fade-in 400ms ease 1100ms both; }
+  .sp-load { animation: fade-in 300ms ease 700ms both; }
+  .splash.is-ready .sp-tap { animation: sp-pop 360ms var(--ease) both, sp-pulse 1.4s ease-in-out 400ms infinite; }
+}
+@keyframes sp-pop { from { opacity: 0; transform: scale(.3) translateY(14px); } }
+@keyframes sp-bob { to { transform: translateY(-6px); } }
+@keyframes sp-drop { from { opacity: 0; transform: translateY(-70px) rotate(-10deg); } }
+@keyframes sp-line { from { border-bottom-color: transparent; } }
+@keyframes sp-pulse { 50% { transform: scale(1.06); box-shadow: 0 4px 0 #a86c14, 0 0 40px rgba(242, 165, 58, .55); } }

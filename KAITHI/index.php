@@ -13,6 +13,21 @@ $GAMES = [
 
 page_head(t('app.title'), 'home');
 ?>
+<script>/* splash once per visit, decided before the first paint so the menu never flashes */
+try { if (!sessionStorage.getItem('kg_splash') && !/[?&]go=/.test(location.search)) document.documentElement.classList.add('show-splash'); } catch (e) { /* private mode: no splash */ }</script>
+<button id="splash" class="splash" type="button" data-sfx="none" aria-label="<?= h(t('splash.tap')) ?>">
+  <span class="sp-icons" aria-hidden="true">
+    <?php $i = 0; foreach (array_keys($GAMES) as $g): ?>
+      <span class="sp-icon gt-<?= h($g) ?>" style="--i: <?= $i++ ?>"><?= icon('game-' . $g) ?></span>
+    <?php endforeach; ?>
+  </span>
+  <span class="wordmark sp-word" aria-hidden="true">
+    <span class="wordmark-name"><?php foreach (str_split(t('app.title')) as $k => $ch): ?><span class="sp-ch" style="--i: <?= $k ?>"><?= h($ch) ?></span><?php endforeach; ?></span>
+    <span class="wordmark-local" lang="ml"><?= h(t('app.title_local')) ?></span>
+  </span>
+  <span class="sp-load" aria-hidden="true"><span class="sp-bar"><i></i></span><small><?= h(t('splash.loading')) ?></small></span>
+  <span class="sp-tap"><?= icon('play') ?> <?= h(t('splash.tap')) ?></span>
+</button>
 <main class="wrap narrow home">
   <button class="btn btn-ghost btn-sm icon-btn corner-sound" type="button" aria-pressed="true" data-sound-toggle></button>
   <header class="hero">

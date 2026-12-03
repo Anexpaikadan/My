@@ -32,6 +32,11 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   console.log('1. create from the home page');
   const a = await player('Anu', { width: 390, height: 844 });
   await a.goto(ROOT + 'index.php');
+  const splash = a.getByRole('button', { name: 'Tap to play' });
+  check(await splash.isVisible(), 'the splash screen shows on the first visit');
+  await splash.click();                                    // a tap at any moment goes to the menu
+  await splash.waitFor({ state: 'hidden' });
+  check(await a.locator('.game-tile').first().isVisible(), 'after the tap, the game menu shows');
   check(await a.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), 'home fits the screen: the page does not scroll');
   await a.locator('.game-tile', { hasText: 'Ludo' }).click();
   await a.locator('#game-sheet').waitFor();
