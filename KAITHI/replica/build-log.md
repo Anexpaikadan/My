@@ -259,3 +259,14 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - **How they play:** they are not pitch-shifted. The synth versions play until the files have loaded, and an owner file in `sounds.json` still overrides both.
 - **Checked in a browser:** the win and lose sounds play the 1.39 s and 1.55 s recordings at a playback rate of exactly 1.
 - `ASSET_VERSION` is 25.
+
+## v26: start and caught music
+
+- **Start and caught music:** recorded tunes from the same Kenney CC0 jingles pack, steel drums again.
+  - Start: tune 10, a quick rising run.
+  - Caught: tune 04, a falling "busted!" sting.
+  - Size: 23 KB.
+  - Their hashes match the pack's manifest.
+- **Checked in a browser:** both play their 0.91 s recordings at a playback rate of exactly 1.
+- Only the app-opening theme is still synth.
+- `ASSET_VERSION` is 26.

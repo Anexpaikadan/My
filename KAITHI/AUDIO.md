@@ -1,6 +1,6 @@
 # KAITHI sound effects
 
-All 39 files in `assets/sfx/` are cut from four **Kenney** packs, which are **CC0 1.0** (public domain).
+All 41 files in `assets/sfx/` are cut from four **Kenney** packs, which are **CC0 1.0** (public domain).
 They are free for commercial use and need no credit. We credit Kenney here anyway.
 We took the files from the CC0 mirror on GitHub (`opengameart-kenney-sound-effect`) and checked their hashes,
 because kenney.nl and the other sound sites are blocked from the build machine.
@@ -66,6 +66,8 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 |---|---|---|---|---|---|---|
 | `win.mp3` | Kenney Short Music Jingles | `jingles_STEEL02.ogg` | 3 s | -2 dB | 21,919 | 17,599 |
 | `lose.mp3` | Kenney Short Music Jingles | `jingles_STEEL07.ogg` | 3 s | -3 dB | 22,460 | 19,480 |
+| `start.mp3` | Kenney Short Music Jingles | `jingles_STEEL10.ogg` | 3 s | -3 dB | 16,151 | 11,643 |
+| `caught.mp3` | Kenney Short Music Jingles | `jingles_STEEL04.ogg` | 3 s | -2 dB | 14,951 | 11,643 |
 
 ## How the game plays them (`Sound` in `assets/app.js`)
 
@@ -77,11 +79,15 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
   - at most 8 sounds play at once.
 - **Hidden tab:** audio pauses when the tab is hidden.
 - **Fallback:** until a file has decoded, a short synth tone plays in its place.
-- **Win and lose music:** these are recorded tunes from Kenney's **Short Music Jingles** pack (CC0), steel-drum versions.
-  - We picked them by pitch analysis: tune 02 rises in a major key (win), and tune 07 falls in a minor key (lose).
+- **Music:** the win, lose, start and caught tunes are recorded tunes from Kenney's **Short Music Jingles** pack (CC0).
+  All four are steel-drum versions, so they sound like one set. We picked them by pitch analysis:
+  - win: tune 02, rises in a major key;
+  - lose: tune 07, falls in a minor key;
+  - start: tune 10, a quick run up D–E–F♯ that lands on G;
+  - caught: tune 04, a three-note drop of about nine semitones, the "busted!" sting.
   - They play at their true pitch, without the ±4% change the effects get.
   - The old synth tunes play only until the files have loaded.
-- **Still synth:** the start, caught and open themes are still the original synth stingers.
+- **Still synth:** only the app-opening theme is still the original synth stinger.
 - **Owner override:** a file listed in `assets/sounds/sounds.json` replaces any theme, the win and lose tunes included.
 
 | Event | Sound |
@@ -102,5 +108,7 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 | Sound turned on | `toggle` |
 | You win the game | `win` (music) |
 | You lose the game | `lose` (music) |
+| A game starts | `start` (music) |
+| The Police catches the Kallan | `caught` (music) |
 
 When the phone asks for reduced motion, the sounds still play but the shake, ring and sparks are skipped.
