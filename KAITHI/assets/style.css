@@ -278,6 +278,7 @@ input:not([type=radio]):focus { outline: none; box-shadow: var(--focus); }
   position: fixed; left: 50%; bottom: calc(var(--chat-bar) + var(--s4) + env(safe-area-inset-bottom)); transform: translateX(-50%);
   background: var(--ink); color: var(--bg); padding: var(--s2) var(--s4); border-radius: 18px;
   z-index: 20; width: max-content; max-width: calc(100vw - var(--s6)); text-align: center; line-height: 1.35;
+  pointer-events: none;            /* a toast never blocks a tap on what is under it (the Throw button) */
 }
 @media (min-width: 900px) { .toast { bottom: var(--s5); } }
 
@@ -853,6 +854,8 @@ button.pc:active { transform: translateY(-2px) scale(.97); }
 /* toasts rise in */
 .toast { animation: toast-in var(--t-med) var(--ease) both; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { transform: translate(-50%, 0); } }
+.toast.is-out { animation: toast-out 180ms ease-in both; }
+@keyframes toast-out { to { opacity: 0; transform: translate(-50%, 8px); } }
 
 /* round game button pops in */
 .game-bubble:not([hidden]) { animation: gb-in 280ms var(--ease) both; }
@@ -1309,3 +1312,17 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   .kp-stamp.is-fresh { animation: kp-slam 460ms cubic-bezier(.3, 1.5, .5, 1) 200ms both; }
 }
 @keyframes kp-slam { from { opacity: 0; scale: 2.8; rotate: -40deg; } 60% { opacity: 1; scale: .9; } }
+
+/* ---------------------------------------------------------------- phone held sideways: ask to turn it upright */
+.turn-card {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: var(--s2);
+  padding: var(--s5); text-align: center; background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(6px);
+}
+.turn-card strong { font-size: var(--fs-lg); }
+.turn-card .muted { max-width: 34ch; color: var(--ink-2); }
+.turn-ico { width: 64px; height: 64px; color: var(--brand); }
+@media (prefers-reduced-motion: no-preference) {
+  .turn-ico { animation: turn-hint 2.2s var(--ease) infinite; }
+}
+@keyframes turn-hint { 0%, 30% { rotate: 90deg; } 60%, 100% { rotate: 0deg; } }

@@ -344,3 +344,14 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - `Sound.music()` with exact `loopStart`/`loopEnd`, fade in, ducking for tunes, voice calls and the minimised view; stops on the result.
 - A separate music button squeezed the game name to "L…" at 390 px, so the sound button became three steps instead (on → music off → silent). Icons `music`, `music-off` added (Tabler, MIT).
 - Tests: new `music_e2e.js` (20 checks, real Web Audio running headless).
+
+## v40, v41: game-detail-bar quality check
+
+Checked the board animations, their sounds and the music against the game-detail-bar checklist and the multiplayer guide.
+- **Fixed, multiplayer "no echoes":** own Rummy draw/throw and Kazhutha card played twice (press + poll), a Rummy draw by another player played the throw sound, and the generic tap played under card sounds. Measured with the sound log, then made a test (music_e2e section 6).
+- **Fixed, response time:** move sounds now play on the press, not after the network round trip.
+- **Fixed, lost sound:** another player's throw that made it your turn played only the turn chime; now the card, then the chime 350 ms later.
+- **Fixed, layout:** phone landscape (844×390) hid the board under the chat; now a "turn your phone" card (screen.orientation, coarse pointer). Toasts blocked taps on the Throw button at 1280×720 and could stack; now pass-through, one at a time, with an exit fade.
+- **Moved ahead:** music decode now happens in the lobby (`Sound.prepareMusic`).
+- **Measured, open:** game start on a 4× throttled 390×844 phone: median 16.7 ms, p99 16.8 ms, one start frame of 80 to 150 ms with or without music (the new-game render; ±33 ms run to run). Not fixed in this pass.
+- Tests: new layout_e2e.js (8), music_e2e.js now 24; all suites pass.

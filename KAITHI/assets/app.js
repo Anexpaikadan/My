@@ -453,6 +453,8 @@
       },
       /** Background music for this screen: 'cards', 'dice' or null (stop). Safe to call on every update. */
       music,
+      /** Load and decode a track ahead (in the lobby), so the game start doesn't pay for it. */
+      prepareMusic(name) { if (BGM[name] && musicOn && on && ctx) loadBgm(name); },
       /** Step the music back for a reason ('call', 'min'): level 0..1, 1 = full. */
       duck(reason, level) {
         if (duck[reason] === level) return;
@@ -532,11 +534,11 @@
     if (Sound.on) Sound.play('toggle');
     paintSoundButtons();
     // say what the tap did (the icon alone is easy to misread)
-    soundNote?.remove();
+    document.querySelectorAll('.toast').forEach(n => n.remove());       // one toast at a time
     soundNote = el('div', { class: 'toast', role: 'status', text: T('sound.now_' + soundStep()) });
     document.body.append(soundNote);
     const n = soundNote;
-    setTimeout(() => n.remove(), 2200);
+    setTimeout(() => { n.classList.add('is-out'); setTimeout(() => n.remove(), 200); }, 2200);
   });
   document.addEventListener('DOMContentLoaded', paintSoundButtons);
   if (document.readyState !== 'loading') paintSoundButtons();
@@ -1252,10 +1254,15 @@
         const myTurn = r.phase === 'turns' && r.turn_seat === me && (kz || r.stage === 'roll');
         const wasMyTurn = pr && !newRound && pr.phase === 'turns' && pr.turn_seat === me && (kz || pr.stage === 'roll');
         const lastChanged = pr && JSON.stringify(pr.last) !== JSON.stringify(r.last);
-        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn'); }
-        else if (kz && lastChanged && r.last && r.last.type === 'cut') Sound.play('bad');
-        else if (kz && (lastChanged || (pr && !newRound && pr.trick.length !== r.trick.length))) Sound.play('play');
-        else if (newRound && calm.matches) Sound.play('deal');   // with motion, the deal or board build-in has its own sounds
+        // what just happened first (another player's card; your own already sounded on your tap: no echo),
+        // then "your turn" a beat later so the two never mask each other
+        let moved = false;
+        if (kz && lastChanged && r.last && r.last.type === 'cut') { Sound.play('bad'); moved = true; }
+        else if (kz && (lastChanged || (pr && !newRound && pr.trick.length !== r.trick.length)) && pr.turn_seat !== me) { Sound.play('play'); moved = true; }
+        if (myTurn && !wasMyTurn) {
+          setTimeout(() => { Sound.play('turn'); buzz(120); }, moved ? 350 : 0);
+          callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn');
+        } else if (newRound && calm.matches) Sound.play('deal');   // with motion, the deal or board build-in has its own sounds
       } else {
         if (r.phase === 'scored' && (!pr || pr.phase !== 'scored')) {
           Sound.play(r.result && r.result.winner_seat === me ? 'win' : 'lose');
@@ -1264,9 +1271,16 @@
         }
         const myTurn = r.phase === 'turns' && r.turn_seat === me && !r.my_out;
         const wasMyTurn = pr && pr.phase === 'turns' && pr.turn_seat === me && !newRound;
-        if (myTurn && !wasMyTurn) { Sound.play('turn'); buzz(120); callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn'); }
-        else if (pr && !newRound && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) Sound.play('play');
-        else if (newRound && calm.matches) Sound.play('deal');   // with motion, the deal sounds card by card (dealFrom)
+        // another player drew or threw (your own moves sounded on your tap: no echo), then "your turn" a beat later
+        let moved = false;
+        if (pr && !newRound && pr.turn_seat !== me && (pr.discard_count !== r.discard_count || pr.stock_count !== r.stock_count)) {
+          Sound.play(r.discard_count > pr.discard_count ? 'play' : 'draw');
+          moved = true;
+        }
+        if (myTurn && !wasMyTurn) {
+          setTimeout(() => { Sound.play('turn'); buzz(120); }, moved ? 350 : 0);
+          callout(T('fx.your_turn'), 'game-' + v.room.game, 'turn');
+        } else if (newRound && calm.matches) Sound.play('deal');   // with motion, the deal sounds card by card (dealFrom)
       }
     }
 
@@ -1317,6 +1331,27 @@
       if (v.room.game === 'rummy') return r.phase === 'turns' && r.turn_seat === me && !r.my_out;
       return r.phase === 'turns' && r.turn_seat === me;
     }
+
+    // A phone held sideways: the room is laid out for an upright phone (the board would sit under the chat), so a card
+    // asks to turn it. Reads the screen's own orientation, not the window shape: the keyboard opening in portrait
+    // makes the window wider than tall and must not trigger it. The game keeps running on the server meanwhile.
+    (function turnPhone() {
+      const coarse = window.matchMedia('(pointer: coarse)');
+      let card = null;
+      const check = () => {
+        const type = screen.orientation ? screen.orientation.type : (Math.abs(window.orientation || 0) === 90 ? 'landscape' : 'portrait');
+        const sideways = coarse.matches && type.startsWith('landscape') && Math.min(screen.width, screen.height) < 520;
+        document.body.classList.toggle('is-sideways', sideways);
+        if (sideways && !card) {
+          card = el('div', { class: 'turn-card', role: 'alertdialog', 'aria-live': 'assertive' },
+            icon('phone-turn', 'turn-ico'), el('strong', { text: T('room.turn_phone') }), el('span', { class: 'muted', text: T('room.turn_phone_sub') }));
+          document.body.append(card);
+        } else if (!sideways && card) { card.remove(); card = null; }
+      };
+      (screen.orientation || window).addEventListener('change', check);
+      window.addEventListener('orientationchange', check);
+      check();
+    })();
 
     let chatWasOpen = false;   // phone chat drawer state before minimising, restored when the game opens again
     function setMin(m, quiet) {
@@ -1418,12 +1453,13 @@
 
     // ---- actions
     async function act(action, body, btn) {
-      if (action === 'th_roll' || action === 'ld_roll') Sound.play('dice');     // the shake starts on the press
+      // the sound answers the press at once, not after the network round trip; a refusal adds 'denied'
+      if (action === 'th_roll' || action === 'ld_roll') Sound.play('dice');
+      else if (action === 'rummy_draw') Sound.play('draw');
+      else if (action === 'rummy_discard' || action === 'kz_play') Sound.play('play');
       busy(btn, true);
       try {
         await api(action, { body: { code: S.code, action_id: actionId(), ...body } });
-        if (action === 'rummy_draw') Sound.play('draw');
-        else if (action === 'rummy_discard' || action === 'kz_play') Sound.play('play');
         pollNow();
       } catch (ex) {
         denied(btn);
@@ -1523,9 +1559,11 @@
     }
 
     function toast(text) {
+      // one toast at a time (the newest wins); it fades out instead of vanishing
+      document.querySelectorAll('.toast').forEach(n => n.remove());
       const t = el('div', { class: 'toast', role: 'status', text });
       document.body.append(t);
-      setTimeout(() => t.remove(), 3500);
+      setTimeout(() => { t.classList.add('is-out'); setTimeout(() => t.remove(), 200); }, 3500);
     }
 
     // the voice bar sticks under the top bar; on wide screens the chat panel sits below both
@@ -1899,7 +1937,9 @@
       Motion.after(v, before);
       rollIfNew(v);
       // music only while a game is being played: it fades out as the result tune plays
-      Sound.music(v.room.status === 'playing' ? (v.room.game === 'ludo' || v.room.game === 'thaayam' ? 'dice' : 'cards') : null);
+      const track = v.room.game === 'ludo' || v.room.game === 'thaayam' ? 'dice' : 'cards';
+      Sound.music(v.room.status === 'playing' ? track : null);
+      if (v.room.status === 'waiting') Sound.prepareMusic(track);     // decode it while everyone waits, not at the start
     }
 
     function renderGone(text) {
@@ -2072,6 +2112,7 @@
         + (o.selected ? ' is-sel' : '') + (o.fresh ? ' is-new' : '');
       return el(o.onclick ? 'button' : 'div', {
         class: cls, type: o.onclick ? 'button' : null, title: label, 'aria-label': label, 'data-flip': o.small ? null : 'c' + c,
+        'data-sfx': o.onclick ? 'card' : null,             // a card plays its own sound (pick, draw, play), never the tap
         style: o.tilt ? `--tilt: ${tiltOf(c)}deg` : null, 'data-from': o.from || null, 'data-turn': o.turn ? '1' : null,
         'aria-pressed': o.selectable ? String(!!o.selected) : null, onclick: o.onclick,
       },
@@ -2199,7 +2240,7 @@
           el('span', { class: 'pile-note', text: T('rm.rank_jokers', { rank: rankLabel(w) }) })),
         el('div', { class: 'pile' }, el('span', { class: 'pile-label', text: T('rm.deck') }),
           el(canDraw ? 'button' : 'div', {
-            class: 'pc pc-back rm-deck' + (canDraw ? ' is-live' : ''), type: canDraw ? 'button' : null,
+            class: 'pc pc-back rm-deck' + (canDraw ? ' is-live' : ''), type: canDraw ? 'button' : null, 'data-sfx': canDraw ? 'draw' : null,
             'aria-label': T('rm.take_deck', { n: r.stock_count }),
             onclick: canDraw ? (e) => act('rummy_draw', { from: 'stock' }, e.currentTarget) : null,
           }), el('span', { class: 'pile-note', text: T('rm.n_left', { n: r.stock_count }) })),
@@ -2249,7 +2290,7 @@
         hand.firstChild.after(el('div', { class: 'tools tools-turn' },
           !r.drawn && el('button', { class: 'btn btn-ghost', type: 'button', onclick: rmDrop }, T('rm.drop')),
           r.drawn && el('button', {
-            class: 'btn btn-primary', type: 'button', disabled: n !== 1,
+            class: 'btn btn-primary', type: 'button', disabled: n !== 1, 'data-sfx': 'play',
             onclick: (e) => act('rummy_discard', { card: [...RM.sel][0] }, e.currentTarget),
           }, n === 1 ? T('rm.throw', { card: one }) : T('rm.select_throw')),
           r.drawn && el('button', { class: 'btn btn-gold', type: 'button', disabled: n !== 1, onclick: rmDeclare },

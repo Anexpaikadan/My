@@ -232,4 +232,7 @@ function render(v) {
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.
 9. Game music: `Sound.music('cards' | 'dice' | null)` is called on every render (idempotent). Step it back with `Sound.duck(reason, level)` (`call`, `min`; tunes duck it themselves). The sound button cycles `on → fx → off` (`data-step`); never add another round button to the room's top bar: at 390 px it squeezes the game name out.
-10. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.
+10. **No echoes.** Your own action's sound plays in `act()` on the press; the poll cue (`cue()`) only sounds moves made by *other* seats (`pr.turn_seat !== me`). Any button or card with its own sound carries `data-sfx`, so the global tap click skips it. When another player's move and "your turn" land together, the move plays first and the chime 350 ms later.
+11. **Toasts:** one at a time (a new one replaces the old), `pointer-events: none`, fade out with `.is-out`.
+12. **Phone held sideways:** `turnPhone()` in app.js shows `.turn-card` when a coarse-pointer screen is in landscape (from `screen.orientation`, never the window shape, which flips when the keyboard opens).
+13. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.

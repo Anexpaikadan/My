@@ -3,6 +3,24 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Polish from a quality check (versions 40 and 41)
+
+- **Your own moves sound once, straight away:**
+  - in Rummy and Kazhutha, drawing or throwing a card played its sound twice: once on your tap, and again when the
+    server confirmed the move. Now it plays once, the moment you tap;
+  - the generic button click no longer plays on top of a card's own sound.
+- **Other players' moves sound right:**
+  - when someone else draws in Rummy, you hear a draw, not a card being thrown;
+  - when their throw makes it your turn, you hear their card land, then your turn chime a moment later. Before, the
+    chime replaced the card sound.
+- **Phone held sideways:** the room is made for an upright phone, and sideways the board was hidden under the chat.
+  Now a card asks you to turn the phone upright, and the game keeps going meanwhile. Desktop windows are not affected,
+  and opening the keyboard to chat doesn't trigger it.
+- **Messages at the bottom of the screen** (the small pop-up notes) no longer block taps on the button under them,
+  show one at a time, and fade out instead of vanishing.
+- **Music loads earlier:** the game's music now loads while everyone waits in the lobby, not at the moment the game
+  starts.
+
 ## Game music (version 39)
 
 - **Music while you play:** each game now has a background tune that loops without a gap.

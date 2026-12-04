@@ -100,6 +100,34 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   check(Math.abs(m.loopEnd - m.loopStart - 76.8) < 0.001, 'it loops on its exact 76.8 s of bars');
   check(m.state === 'running', 'the audio is really running (not just scheduled)');
 
+  console.log('6. your own move sounds once, on the tap (no echo when the server confirms it)');
+  const sfxOf = (p) => p.evaluate(() => window.KG_SFX_LOG.filter(x => !x[0].startsWith('music:')).map(x => x[0]));
+  const clear = (p) => p.evaluate(() => { window.KG_SFX_LOG.length = 0; });
+  await b.goto(ROOT + 'room.php?r=' + code);
+  await a.locator('.hand .pc').first().waitFor();
+  await b.locator('.hand .pc').first().waitFor();
+  await a.waitForTimeout(1500);
+  const rv = (await a.api('poll', { code, since: 0, v: 0 })).view;
+  const mover = rv.round.turn_seat === rv.me.seat ? a : b;
+  const watcher = mover === a ? b : a;
+  for (const p of [mover, watcher]) await clear(p);
+  await mover.locator('.rm-deck.is-live').click();
+  await mover.waitForTimeout(1500);
+  let mine = await sfxOf(mover);
+  check(mine.filter(x => x === 'draw').length === 1 && !mine.includes('play') && !mine.includes('tap'),
+    `drawing: one "draw" on the tap, no echo and no extra click (${mine.join(' ')})`);
+  let theirs = await sfxOf(watcher);
+  check(theirs.includes('draw') && !theirs.includes('play'), `the other phone hears a draw, not a card going down (${theirs.join(' ')})`);
+  for (const p of [mover, watcher]) await clear(p);
+  await mover.locator('.hand .pc').first().click();
+  await mover.locator('.tools-turn .btn-primary').click();
+  await mover.waitForTimeout(1500);
+  mine = await sfxOf(mover);
+  check(mine.filter(x => x === 'play').length === 1 && mine.filter(x => x === 'tap').length === 0,
+    `throwing: one "play", and the card pick has no extra click (${mine.join(' ')})`);
+  theirs = await sfxOf(watcher);
+  check(theirs.filter(x => x === 'play').length === 1 && theirs.indexOf('turn') > theirs.indexOf('play'), `the other phone hears the throw once, then its turn chime (${theirs.join(' ')})`);
+
   check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();

@@ -47,6 +47,7 @@ ICONS = {
     "volume-off": "t:volume-off",
     "music": "t:music",
     "music-off": "t:music-off",
+    "phone-turn": "t:device-mobile-rotated",
     "headphones": "t:headphones",
     "ear-off": "t:ear-off",
     "hang-up": "t:phone-off",

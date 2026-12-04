@@ -37,9 +37,11 @@
     return j;
   }
   function toast(text) {
+    // one toast at a time (the newest wins); it fades out instead of vanishing
+    document.querySelectorAll('.toast').forEach(n => n.remove());
     const t = el('div', { class: 'toast', role: 'status', text });
     document.body.append(t);
-    setTimeout(() => t.remove(), 3500);
+    setTimeout(() => { t.classList.add('is-out'); setTimeout(() => t.remove(), 200); }, 3500);
   }
 
   const page = document.body.dataset.page;
