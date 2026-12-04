@@ -230,6 +230,7 @@ function render(v) {
    php tests/ludo_rules_test.php                          # and the other *_rules_test.php
    rm -rf /tmp/kg_rl; python3 tests/ludo_api_test.py      # clear the rate limit between suites
    NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # gamefeel, game_window, ludo, voice, motion
+   NODE_PATH=$(npm root -g) node tests/e2e/voice_recover_e2e.js # 4 phones at once, rejoin, reload, mic lost, dropped, unreachable
    NODE_PATH=$(npm root -g) node tests/e2e/handfit_e2e.js # Rummy and Kazhutha hands fit at 320x568 to 390x844
    NODE_PATH=$(npm root -g) KG_ALL=1 node tests/e2e/boardfit_e2e.js # Throw and "This is the Kallan" on screen for every seat
    NODE_PATH=$(npm root -g) node tests/e2e/uiaudit_e2e.js # every screen: tap size, contrast, names, overflow (KG_LANG=ml too)

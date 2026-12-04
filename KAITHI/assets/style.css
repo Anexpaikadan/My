@@ -712,6 +712,9 @@ button.vchip { cursor: pointer; }
 .vchip.is-speaking .vchip-av { box-shadow: 0 0 0 3px var(--good), 0 0 12px var(--good); }
 .vchip.is-muted .vchip-av, .vchip.is-off .vchip-av { background: var(--surface); color: var(--ink-2); }
 .vchip.is-wait { opacity: .7; }
+.vchip.is-fail { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--danger); }
+.vchip.is-fail .vchip-av { background: var(--surface); color: var(--ink-2); }
+.vchip-fail .ico { --i1: var(--danger); }
 @media (min-width: 900px) {
   .voice { grid-column: 1 / -1; }
   .chat { top: calc(var(--topbar-h, 60px) + var(--voice-h, 0px)); height: calc(100dvh - var(--topbar-h, 60px) - var(--voice-h, 0px)); }

@@ -3,6 +3,25 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Voice chat that fixes itself (version 52)
+
+The group call was tested hard: four phones joining at the same moment, leaving and coming straight back, a reload
+mid-call, two people leaving and rejoining together, the game starting during the call. Every pair connected in about
+4 seconds with sound going both ways. Four things that happen on real phones were fixed:
+
+- **The microphone stops by itself.** A phone call, a headset or the phone putting the app to sleep can take the
+  microphone away, and the others then heard silence while you thought they could hear you. Now the app gets the
+  microphone back by itself on the same call (no reconnecting) and says "Your microphone is back". If it can't, a
+  **Mic on** button appears. If you were muted, you stay muted.
+- **Cut off after being away.** If the phone was away from KAITHI too long (over 90 seconds in WhatsApp, say), the call
+  dropped and you had to tap Join voice again. Now you come back into the call by yourself when you return, still
+  muted if you were ("Back in voice chat"). Leaving on purpose with the hang-up button still keeps you out.
+- **Gave up too early.** A connection that failed 6 times stopped trying for good. Now it keeps trying every 30
+  seconds, so it comes back when the network does.
+- **"Connecting…" forever.** On some mobile networks two phones can't reach each other at all. After a minute their
+  chip now turns red and the player is told why: "Can't reach Biju's phone on this network. Try Wi-Fi, or ask the
+  site owner to add a relay (TURN) server." Tapping the chip shows it again. The rest of the call keeps working.
+
 ## Bigger, colourful icons (version 51)
 
 The icons are bigger and every one has its own colours now, like little stickers, instead of one plain tone.

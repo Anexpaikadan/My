@@ -52,8 +52,10 @@
 10. The hourly cron job also sends any notifications that could not go out straight away.
 11. **Voice chat** (private rooms): import `migrations/004_voice.sql` in phpMyAdmin once. It needs HTTPS (the microphone
     only works on secure pages). Calls go phone to phone; free STUN servers connect most of them. If two phones on
-    some mobile networks stay on "Connecting…", add a TURN relay in `config.php` → `ice_servers` (see `config.example.php`).
-    To switch voice off: `'voice_enabled' => false`. Tests: `python tests/voice_api_test.py`, `node tests/e2e/voice_e2e.js`.
+    some mobile networks can't reach each other, their chips turn red after a minute and the players are told "Can't
+    reach … on this network": add a TURN relay in `config.php` → `ice_servers` (see `config.example.php`); free tiers
+    exist (for example metered.ca or Cloudflare Calls), and they need an account.
+    To switch voice off: `'voice_enabled' => false`. Tests: `python tests/voice_api_test.py`, `node tests/e2e/voice_e2e.js`, `node tests/e2e/voice_recover_e2e.js`.
 
 ## Icons
 

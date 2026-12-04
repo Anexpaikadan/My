@@ -907,6 +907,7 @@
       on: false, busy: false, seat: null, ice: [], stream: null, muted: false,
       members: [], peers: new Map(), firstSeen: new Map(), mutedForMe: new Set(),
       queue: Promise.resolve(), actx: null, meter: null, levels: new Map(), needTap: false, sig: '',
+      wantOn: false, rejoins: [], micFixing: false, failTold: new Set(),
     };
     const supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection);
     const send = (to, kind, sdp) => api('voice_signal', { body: { code, to, kind, sdp } }).catch(() => {});
@@ -926,12 +927,13 @@
 
     function newPeer(seat) {
       const tries = V.peers.get(seat)?.tries || 0;
+      const since = V.peers.get(seat)?.since || Date.now();
       closePeer(seat);
       const pc = new RTCPeerConnection({ iceServers: V.ice });
       const audio = el('audio', { autoplay: true, playsinline: true, hidden: true });
       audio.muted = V.mutedForMe.has(seat);
       document.body.append(audio);
-      const p = { pc, audio, seat, state: 'connecting', tries, timer: null, src: null };
+      const p = { pc, audio, seat, state: 'connecting', tries, timer: null, src: null, since };
       V.stream.getTracks().forEach(t => pc.addTrack(t, V.stream));
       pc.ontrack = (e) => {
         const st = e.streams[0] || new MediaStream([e.track]);
@@ -943,7 +945,7 @@
       };
       pc.onconnectionstatechange = () => {
         const s = pc.connectionState;
-        if (s === 'connected') { p.state = 'connected'; p.tries = 0; clearTimeout(p.timer); }
+        if (s === 'connected') { p.state = 'connected'; p.tries = 0; p.since = Date.now(); clearTimeout(p.timer); }
         else if (s === 'failed') { p.state = 'failed'; retryLater(seat, 1500); }
         else if (s === 'disconnected') { p.state = 'connecting'; retryLater(seat, 8000); }
         paint();
@@ -961,8 +963,9 @@
       p.timer = setTimeout(() => {
         const q = V.peers.get(seat);
         if (!V.on || !q || q.pc.connectionState === 'connected') return;
-        if (V.seat < seat && q.tries < 6) { q.tries++; call(seat); }
-      }, ms);
+        if (V.seat < seat) { q.tries++; call(seat); }
+        else retryLater(seat, 30000);   // the lower seat calls; keep checking so the chip stays honest
+      }, p.tries >= 6 ? Math.max(ms, 30000) : ms);
     }
 
     /** Wait until the phone has found its network addresses, so one message carries everything. */
@@ -1031,37 +1034,79 @@
       }
     }
 
+    // ---- the microphone stops by itself (a phone call took it, a headset was plugged in, the phone put the page to
+    // sleep): get it again and swap it into every connection, so the others hear us again without a new call
+    const micOpts = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
+    function watchMic(stream) {
+      stream.getAudioTracks().forEach(t => t.addEventListener('ended', () => { if (V.on && V.stream === stream) fixMic(); }));
+    }
+    async function fixMic() {
+      if (V.micFixing || !V.on) return;
+      if (document.hidden) { V.micLost = true; return; }   // phones only give the mic to a page on screen
+      V.micFixing = true;
+      V.micLost = false;
+      try {
+        const fresh = await navigator.mediaDevices.getUserMedia(micOpts);
+        if (!V.on) { fresh.getTracks().forEach(t => t.stop()); return; }
+        const track = fresh.getAudioTracks()[0];
+        track.enabled = !V.muted;
+        for (const p of V.peers.values()) {
+          const sender = p.pc.getSenders().find(x => x.track === null || x.track.kind === 'audio');
+          if (sender) await sender.replaceTrack(track).catch(() => {});
+        }
+        if (V.stream) V.stream.getTracks().forEach(t => t.stop());
+        V.stream = fresh;
+        watchMic(fresh);
+        V.levels.delete(V.seat);
+        meterAdd(V.seat, fresh, null);
+        toast(T('voice.mic_back'));
+      } catch {
+        V.micLost = true;
+        toast(T('voice.mic_lost'));
+      } finally {
+        V.micFixing = false;
+        paint(true);
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !V.on) return;
+      if (V.micLost || (V.stream && V.stream.getAudioTracks().some(t => t.readyState === 'ended'))) fixMic();
+    });
+
     // ---- join / leave / mute
-    async function join(btn) {
+    async function join(btn, again) {
       if (V.on || V.busy) return;
       if (!supported) { toast(T('voice.unsupported')); return; }
       V.busy = true;
       paint(true);
       try {
-        V.stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
-        });
+        V.stream = await navigator.mediaDevices.getUserMedia(micOpts);
+        watchMic(V.stream);
       } catch (ex) {
         V.busy = false;
+        if (again) V.wantOn = false;
         paint(true);
         toast(T(ex && ex.name === 'NotFoundError' ? 'voice.no_mic' : 'voice.mic_blocked'));
         return;
       }
+      const keepMuted = again ? V.muted : false;
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC && !V.actx) V.actx = new AC();
         if (V.actx && V.actx.state === 'suspended') V.actx.resume();
-        const j = await api('voice_join', { body: { code, muted: false } });
+        const j = await api('voice_join', { body: { code, muted: keepMuted } });
         V.on = true;
+        V.wantOn = true;
         Sound.duck('call', 0.45);                 // voices come first in a call
         V.seat = j.seat;
         V.ice = j.ice_servers;
-        V.muted = false;
+        V.muted = keepMuted;
+        V.stream.getAudioTracks().forEach(t => { t.enabled = !keepMuted; });
         V.members = j.members;
         meterAdd(V.seat, V.stream, null);
         V.meter = setInterval(meterTick, 150);
         j.members.filter(m => m.seat !== V.seat).forEach(m => call(m.seat));
-        toast(T('voice.joined'));
+        toast(T(again ? 'voice.rejoined' : 'voice.joined'));
       } catch (ex) {
         stopLocal();
         toast(errText(ex));
@@ -1081,9 +1126,11 @@
       V.on = false;
       Sound.duck('call', 1);
       V.needTap = false;
+      V.micLost = false;
     }
 
     async function leave() {
+      V.wantOn = false;
       stopLocal();
       paint(true);
       try { await api('voice_leave', { body: { code } }); } catch { /* the server drops us after a while anyway */ }
@@ -1119,9 +1166,15 @@
       bar.hidden = false;
       V.members = v.members;
       if (V.on && !v.in_call && !V.busy) {
-        // the server dropped us (phone asleep too long): hang up cleanly, the player can join again
+        // the server dropped us (the phone was away too long): hang up cleanly, then come back by ourselves
         stopLocal();
-        toast(T('voice.dropped'));
+        V.rejoinAt = 0;
+      }
+      if (!V.on && V.wantOn && !v.in_call && !V.busy && !document.hidden) {
+        const now = Date.now();
+        V.rejoins = V.rejoins.filter(t => now - t < 300000);
+        if (V.rejoins.length < 3) { V.rejoins.push(now); join(null, true); }
+        else { V.wantOn = false; toast(T('voice.dropped')); }
       }
       if (V.on) {
         v.signals.forEach(onSignal);
@@ -1150,8 +1203,13 @@
     // ---- the bar under the top bar
     function paint(force) {
       const others = V.members.filter(m => m.seat !== V.seat);
-      const state = s => { const p = V.peers.get(s); return p ? (p.pc.connectionState === 'connected' ? 'ok' : 'wait') : 'wait'; };
-      const sig = JSON.stringify([V.on, V.busy, V.muted, V.needTap, [...V.mutedForMe],
+      const state = s => {
+        const p = V.peers.get(s);
+        if (p && p.pc.connectionState === 'connected') return 'ok';
+        const from = p ? p.since : (V.firstSeen.get(s) ?? Infinity);
+        return Date.now() - from > 60000 ? 'fail' : 'wait';
+      };
+      const sig = JSON.stringify([V.on, V.busy, V.muted, V.needTap, V.micLost, [...V.mutedForMe],
         V.members.map(m => [m.seat, m.muted, nameOf(m.seat), V.on ? state(m.seat) : ''])]);
       if (!force && sig === V.sig) return;
       V.sig = sig;
@@ -1160,19 +1218,21 @@
         const me = m.seat === V.seat;
         const name = me ? T('voice.you') : nameOf(m.seat);
         const forMe = V.mutedForMe.has(m.seat);
-        const wait = V.on && !me && state(m.seat) === 'wait';
+        const st = V.on && !me ? state(m.seat) : 'ok';
+        const wait = st === 'wait', failed = st === 'fail';
         const label = me ? name : T(forMe ? 'voice.unmute_for_me' : 'voice.mute_for_me', { name });
         return el(me || !V.on ? 'span' : 'button', {
-          class: 'vchip' + (m.muted ? ' is-muted' : '') + (forMe ? ' is-off' : '') + (wait ? ' is-wait' : ''),
+          class: 'vchip' + (m.muted ? ' is-muted' : '') + (forMe ? ' is-off' : '') + (wait ? ' is-wait' : '') + (failed ? ' is-wait is-fail' : ''),
           'data-vseat': m.seat, 'data-vkey': 'p' + m.seat, type: me || !V.on ? null : 'button',
           title: me || !V.on ? null : label, 'aria-label': me || !V.on ? null : label,
-          onclick: me || !V.on ? null : () => toggleForMe(m.seat),
+          onclick: me || !V.on ? null : () => (failed ? toast(T('voice.no_route', { name })) : toggleForMe(m.seat)),
         },
         el('span', { class: 'vchip-av', 'aria-hidden': 'true', text: (name || '?').slice(0, 1).toUpperCase() }),
         el('span', { class: 'vchip-name', text: name }),
         m.muted && el('span', { class: 'vchip-ico', title: T('voice.muted') }, icon('mic-off')),
         forMe && el('span', { class: 'vchip-ico' }, icon('ear-off')),
-        wait && el('span', { class: 'vchip-ico', title: T('voice.connecting'), text: '…' }));
+        wait && el('span', { class: 'vchip-ico', title: T('voice.connecting'), text: '…' }),
+        failed && el('span', { class: 'vchip-ico vchip-fail', title: T('voice.no_route', { name }) }, icon('info')));
       };
       const kids = [];
       if (!V.on) {
@@ -1191,6 +1251,7 @@
           onclick: () => setMute(!V.muted),
         }, icon(V.muted ? 'mic-off' : 'mic'), T(V.muted ? 'voice.unmute' : 'voice.mute')));
         kids.push(el('span', { class: 'vlist' }, [{ seat: V.seat, muted: V.muted }, ...others].map(chip)));
+        if (V.micLost) kids.push(el('button', { class: 'btn btn-sm btn-gold', type: 'button', 'data-vkey': 'mic', onclick: () => fixMic() }, icon('mic'), T('voice.mic_retry')));
         if (V.needTap) kids.push(el('button', { class: 'btn btn-sm btn-gold', type: 'button', 'data-vkey': 'tap', onclick: tapToHear }, icon('headphones'), T('voice.tap_to_hear')));
         kids.push(el('button', {
           class: 'btn btn-sm btn-ghost vbtn-leave', type: 'button', 'data-vkey': 'leave', onclick: leave,
@@ -1198,6 +1259,12 @@
         }, icon('hang-up'), el('span', { class: 'vleave-text', text: ' ' + T('voice.leave') })));
       }
       bar.replaceChildren(...kids);
+      // say once, in words, when a phone can't be reached (a tooltip never shows on a phone)
+      for (const m of others) {
+        const f = V.on && state(m.seat) === 'fail';
+        if (f && !V.failTold.has(m.seat)) { V.failTold.add(m.seat); toast(T('voice.no_route', { name: nameOf(m.seat) })); }
+        if (!f) V.failTold.delete(m.seat);
+      }
       for (const [seat, m] of V.levels) if (m.on) bar.querySelector(`[data-vseat="${seat}"]`)?.classList.add('is-speaking');
       if (hadFocus) bar.querySelector(`[data-vkey="${hadFocus}"]`)?.focus();
     }
