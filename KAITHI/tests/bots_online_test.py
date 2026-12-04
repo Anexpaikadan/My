@@ -10,6 +10,7 @@ deal on their own with a correct show.
     python tests/bots_online_test.py          dev server on :8080 and the DB (MYSQL, DB as in the other tests)
     WAIT=1  wait the real 20 seconds once instead of moving the clock"""
 import os, sys, time, random
+sys.dont_write_bytecode = True   # no __pycache__ in tests/
 sys.path.insert(0, os.path.dirname(__file__))
 import bots_play_test as B
 from bots_play_test import P, sql, expire, norl
