@@ -3,6 +3,22 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Game music (version 39)
+
+- **Music while you play:** each game now has a background tune that loops without a gap.
+  - Rummy, Kazhutha and Kallan-Police: a mellow, laid-back tune.
+  - Ludo and Thaayam: a bright, bouncy tune.
+- **It stays out of the way:**
+  - it plays quietly under the sound effects;
+  - it fades in after the game-start tune, and fades out for the win or lose tune;
+  - it gets quieter while a tune plays, while you're in a voice call, and while the game is minimised to the chat;
+  - there's no music in the waiting room, or while the app is in the background.
+- **Turning it off:** the sound button now has three steps, like a phone's ringer: **sound and music → music off
+  (sound effects stay on) → everything off**, then back to the start. A short message says which step you're on, and
+  your choice is remembered.
+- **Source:** two free tracks from OpenGameArt, public domain (free for commercial use, no credit needed). About 1.1 MB
+  together, and each one loads only when its game starts.
+
 ## Board animations (versions 34 to 38)
 
 ### Step 5: sounds for the board animations (v38)

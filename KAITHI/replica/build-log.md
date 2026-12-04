@@ -337,3 +337,10 @@ live labels (pure / sequence / set), declare, deal result with all hands, final 
 - With motion, the old one-shot `deal` / `chit` cues are replaced by these; with reduced motion they stay.
 - `flick` is cut to 0.2 s so a 13-card deal stays under the 8-voice limit (about 5 at once plus the start tune).
 - Test hook: `window.KG_SFX_LOG`. boardfx is now 25 checks (9 of them sound checks); every other suite unchanged and passing.
+
+## v39: game music
+
+- Two CC0 loops from the OpenGameArt music mirror (hash-checked): `bgm-cards` (76.8 s, ~100 bpm) for the card games, `bgm-dice` (64 s, 150 bpm) for the dice games. Mono 64 kbps, 1.1 MB together; chosen by measurement (seam level, tempo, brightness), not by ear.
+- `Sound.music()` with exact `loopStart`/`loopEnd`, fade in, ducking for tunes, voice calls and the minimised view; stops on the result.
+- A separate music button squeezed the game name to "L…" at 390 px, so the sound button became three steps instead (on → music off → silent). Icons `music`, `music-off` added (Tabler, MIT).
+- Tests: new `music_e2e.js` (20 checks, real Web Audio running headless).

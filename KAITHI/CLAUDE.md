@@ -231,4 +231,5 @@ function render(v) {
    NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # gamefeel, game_window, ludo, voice, motion
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.
-9. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.
+9. Game music: `Sound.music('cards' | 'dice' | null)` is called on every render (idempotent). Step it back with `Sound.duck(reason, level)` (`call`, `min`; tunes duck it themselves). The sound button cycles `on → fx → off` (`data-step`); never add another round button to the room's top bar: at 390 px it squeezes the game name out.
+10. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.

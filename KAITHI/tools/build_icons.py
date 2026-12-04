@@ -45,6 +45,8 @@ ICONS = {
     "mic-off": "t:microphone-off",
     "volume": "t:volume",
     "volume-off": "t:volume-off",
+    "music": "t:music",
+    "music-off": "t:music-off",
     "headphones": "t:headphones",
     "ear-off": "t:ear-off",
     "hang-up": "t:phone-off",

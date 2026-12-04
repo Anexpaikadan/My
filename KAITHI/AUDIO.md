@@ -95,6 +95,31 @@ Processed with `process_sfx.py` at 96 kbps (music, not effects).
 | `caught.mp3` | Kenney Short Music Jingles | `jingles_PIZZA04.ogg` | 3 s | -2 dB | 11,052 | 7,568 |
 | `opening.mp3` | Kenney Short Music Jingles | `jingles_PIZZA12.ogg` | 3 s | -3 dB | 15,969 | 12,583 |
 
+### Game music (v39)
+
+Two loops from the CC0 **OpenGameArt music** mirror on GitHub (`zuujis-cc0/opengameart-music`; hashes checked
+against its manifest). Both are made to loop: each is an exact number of bars, and its end runs into its start.
+Encoded mono, 44.1 kHz, MP3 64 kbps, with a gain so they sit at about the same loudness.
+
+| File | Used for | Track, author | Original file | Loop | Raw bytes | Shipped bytes |
+|---|---|---|---|---|---|---|
+| `assets/music/bgm-cards.mp3` | Rummy, Kazhutha, Kallan-Police | "A Respectable Amount of Bounce" by Some Weirdo | `a_respectable_amount_of_bounce_0.ogg` | 76.8 s, about 100 bpm, mellow | 3,102,269 | 614,861 |
+| `assets/music/bgm-dice.mp3` | Ludo, Thaayam | "Amusement Park Stage" by MintoDog | `amusement_park_stage_bpm150_0.ogg` | 64.0 s, 150 bpm, bright | 1,911,748 | 512,461 |
+
+Credit is not required (CC0); we name the authors here anyway.
+
+**How it plays** (`Sound.music()` in `assets/app.js`):
+- only while a game is being played: not in the lobby, and it fades out on the result card as the win or lose tune plays;
+- only the current game's track is loaded, when the game starts (decoded in memory, about 13 MB at most);
+- loops on the exact bar length from the first real sample, so the MP3's padding never makes a gap;
+- level 0.3 of the effects (the dice loop a little lower); it fades in over about 2 s;
+- steps back: to 20% while a tune plays (start, caught), to 45% in a voice call, to 50% while the game is minimised to chat;
+- stops with the app in the background, like every other sound.
+
+**The sound button has three steps**, like a phone's ringer: sound and music → music off (effects only) → silent →
+back to sound and music. The icon shows the step (speaker, crossed note, crossed speaker) and a short message
+says what the tap did. Both choices are remembered (`kg_sound`, `kg_music`).
+
 ## How the game plays them (`Sound` in `assets/app.js`)
 
 - **Loading:** the files load and decode after the player's first tap (browsers block audio before that).

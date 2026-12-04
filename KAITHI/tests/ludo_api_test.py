@@ -85,7 +85,8 @@ res = me.act("ld_roll", code)
 check(res.get("ok") and 1 <= res["roll"] <= 6, f"throw gives 1-6 (got {res.get('roll')})")
 if res.get("choose") is not None:
     check(res["choose"][:2] == [0, 1], "both pawns on the board can move")
-    check(me.act("ld_move", code, pawn=3).get("error") == "th_bad_pawn" or res["roll"] == 6, "a yard pawn can't move without a 6")
+    # only try the yard pawn on a non-6: on a 6 it may come out, which would use up this throw
+    check(res["roll"] == 6 or me.act("ld_move", code, pawn=3).get("error") == "th_bad_pawn", "a yard pawn can't move without a 6")
     mv = me.act("ld_move", code, pawn=1)
     check(mv.get("ok"), "move the chosen pawn")
     v = me.view(code)

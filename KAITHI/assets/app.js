@@ -314,7 +314,91 @@
       voices++;
       src.onended = () => { voices--; };
       src.start(ctx.currentTime + (opts.delay || 0));
+      if (MUSIC.has(name)) duckFor(buffers[take].duration + (opts.delay || 0));   // a tune: the game music steps back
       return true;
+    }
+
+    // ---- background music during a game (assets/music, CC0; see AUDIO.md). One seamless loop per kind of game,
+    // well under the effects. It steps back for tunes, a voice call and the minimised (chat) view, and stops with
+    // the result. Its own switch (kg_music) and the main sound switch both silence it.
+    const BGM = {
+      cards: { file: 'bgm-cards', len: 76.8, vol: 1 },      // Rummy, Kazhutha, Kallan-Police: mellow, about 100 bpm
+      dice: { file: 'bgm-dice', len: 64.0, vol: 0.8 },      // Ludo, Thaayam: bright and bouncy, 150 bpm
+    };
+    const BGM_LEVEL = 0.3;
+    let musicOn = store.get('kg_music') !== 'off';
+    let bgm = null;                // { name, src, gain }
+    let wanted = null;             // the track the page asked for (kept while music or sound is off)
+    const bgmBufs = {};
+    const duck = { tune: 1, call: 1, min: 1 };
+    let tuneTimer = null;
+    function loadBgm(name) {
+      if (!bgmBufs[name]) {
+        bgmBufs[name] = fetch('assets/music/' + BGM[name].file + '.mp3?v=' + (window.KG_ASSET_V || ''))
+          .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+          .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
+          .catch(() => { delete bgmBufs[name]; return null; });     // no music is fine: the game plays on
+      }
+      return bgmBufs[name];
+    }
+    function bgmLevel() {
+      if (!bgm || !musicOn || !on) return 0;
+      return BGM_LEVEL * BGM[bgm.name].vol * duck.tune * duck.call * duck.min;
+    }
+    function rampBgm(tc = 0.35) {
+      if (!bgm) return;
+      const g = bgm.gain.gain;
+      g.cancelScheduledValues(ctx.currentTime);
+      g.setTargetAtTime(bgmLevel(), ctx.currentTime, tc);
+    }
+    function stopBgm(fade = 1.2) {
+      if (!bgm) return;
+      const b = bgm;
+      bgm = null;
+      b.gain.gain.cancelScheduledValues(ctx.currentTime);
+      b.gain.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+      setTimeout(() => { try { b.src.stop(); } catch { /* already stopped */ } b.gain.disconnect(); }, fade * 1000 + 300);
+    }
+    function music(name) {
+      if (window.KG_SFX_LOG && name !== wanted) window.KG_SFX_LOG.push(['music:' + (name || 'stop'), Math.round(performance.now())]);
+      wanted = name || null;
+      if (!wanted || !BGM[wanted]) { if (ctx) stopBgm(); return; }
+      if (bgm && bgm.name === wanted) return;
+      if (!musicOn || !on || !ensure()) return;
+      stopBgm();
+      const want = wanted;
+      loadBgm(want).then(buf => {
+        if (!buf || wanted !== want || bgm || !musicOn || !on) return;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        // MP3 starts with a few ms of encoder silence: loop on the exact bars, from the first real sample
+        const d = buf.getChannelData(0);
+        let lead = 0;
+        while (lead < d.length && lead < ctx.sampleRate * 0.1 && Math.abs(d[lead]) < 1e-4) lead++;
+        src.loop = true;
+        src.loopStart = lead / buf.sampleRate;
+        src.loopEnd = Math.min(buf.duration, src.loopStart + BGM[want].len);
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        src.connect(gain).connect(master);
+        src.start(ctx.currentTime + 0.05, src.loopStart);
+        bgm = { name: want, src, gain };
+        rampBgm(0.8);                                           // fade in over about 2 s
+      });
+    }
+    /** A recorded tune is playing: the music steps back until it ends. */
+    function duckFor(secs) {
+      duck.tune = 0.2;
+      rampBgm(0.08);
+      clearTimeout(tuneTimer);
+      tuneTimer = setTimeout(() => { duck.tune = 1; rampBgm(0.6); }, secs * 1000);
+    }
+
+    function musicSwitched() {
+      if (!musicOn || !on) { if (ctx) stopBgm(0.4); return; }
+      const w = wanted;
+      wanted = null;
+      music(w);
     }
 
     // Nothing plays while the app is in the background; the sound comes back with it.
@@ -364,7 +448,27 @@
           if (bus) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
           if (fileAudio) { fileAudio.pause(); fileAudio = null; }
         }
+        musicSwitched();
         return on;
+      },
+      /** Background music for this screen: 'cards', 'dice' or null (stop). Safe to call on every update. */
+      music,
+      /** Step the music back for a reason ('call', 'min'): level 0..1, 1 = full. */
+      duck(reason, level) {
+        if (duck[reason] === level) return;
+        duck[reason] = level;
+        rampBgm(0.5);
+      },
+      get musicOn() { return musicOn; },
+      /** What is playing now (for tests and the console): null, or the track, its target level and loop points. */
+      get musicNow() {
+        return bgm ? { name: bgm.name, level: +bgmLevel().toFixed(3), gain: +bgm.gain.gain.value.toFixed(3), loopStart: bgm.src.loopStart, loopEnd: bgm.src.loopEnd, state: ctx.state } : null;
+      },
+      toggleMusic() {
+        musicOn = !musicOn;
+        store.set('kg_music', musicOn ? 'on' : 'off');
+        musicSwitched();
+        return musicOn;
       },
     };
   })();
@@ -406,18 +510,33 @@
   window.KG_SOUND = Sound; // handy for checking sounds from the browser console
 
   // Sound on/off buttons (top bar in a game, corner of the home page)
+  // Sound button, three steps like a phone's ringer: sound and music -> effects only -> silent -> sound and music.
+  const soundStep = () => (!Sound.on ? 'off' : Sound.musicOn ? 'on' : 'fx');
   function paintSoundButtons() {
+    const step = soundStep();
     document.querySelectorAll('[data-sound-toggle]').forEach(b => {
-      b.replaceChildren(icon(Sound.on ? 'volume' : 'volume-off'));
+      b.replaceChildren(icon({ on: 'volume', fx: 'music-off', off: 'volume-off' }[step]));
       b.setAttribute('aria-pressed', String(Sound.on));
-      b.setAttribute('aria-label', T(Sound.on ? 'sound.on' : 'sound.off'));
-      b.title = T(Sound.on ? 'sound.on' : 'sound.off');
+      b.dataset.step = step;
+      b.setAttribute('aria-label', T('sound.' + step));
+      b.title = T('sound.' + step);
     });
   }
+  let soundNote = null;
   document.addEventListener('click', (e) => {
     if (!e.target.closest('[data-sound-toggle]')) return;
-    if (Sound.toggle()) Sound.play('toggle');
+    const step = soundStep();
+    if (step === 'on') Sound.toggleMusic();                       // -> effects only
+    else if (step === 'fx') Sound.toggle();                       // -> silent
+    else { Sound.toggle(); if (!Sound.musicOn) Sound.toggleMusic(); }   // -> sound and music
+    if (Sound.on) Sound.play('toggle');
     paintSoundButtons();
+    // say what the tap did (the icon alone is easy to misread)
+    soundNote?.remove();
+    soundNote = el('div', { class: 'toast', role: 'status', text: T('sound.now_' + soundStep()) });
+    document.body.append(soundNote);
+    const n = soundNote;
+    setTimeout(() => n.remove(), 2200);
   });
   document.addEventListener('DOMContentLoaded', paintSoundButtons);
   if (document.readyState !== 'loading') paintSoundButtons();
@@ -815,6 +934,7 @@
         if (V.actx && V.actx.state === 'suspended') V.actx.resume();
         const j = await api('voice_join', { body: { code, muted: false } });
         V.on = true;
+        Sound.duck('call', 0.45);                 // voices come first in a call
         V.seat = j.seat;
         V.ice = j.ice_servers;
         V.muted = false;
@@ -840,6 +960,7 @@
       clearInterval(V.meter);
       V.levels.clear();
       V.on = false;
+      Sound.duck('call', 1);
       V.needTap = false;
     }
 
@@ -1203,6 +1324,7 @@
       const was = minimized;
       minimized = m;
       if (!quiet && was !== m) Sound.play(m ? 'minimize' : 'maximize');
+      Sound.duck('min', m ? 0.5 : 1);             // chatting: the game music steps back
       try { sessionStorage.setItem(minKey, m ? '1' : '0'); } catch { /* private mode */ }
       // the game window shrinks into the round button, and grows back out of it
       const animate = !quiet && was !== m && stage.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1776,6 +1898,8 @@
       Feel.after(v);
       Motion.after(v, before);
       rollIfNew(v);
+      // music only while a game is being played: it fades out as the result tune plays
+      Sound.music(v.room.status === 'playing' ? (v.room.game === 'ludo' || v.room.game === 'thaayam' ? 'dice' : 'cards') : null);
     }
 
     function renderGone(text) {
