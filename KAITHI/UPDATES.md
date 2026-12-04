@@ -3,6 +3,25 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Your whole hand on one screen (version 47)
+
+- **Rummy and Kazhutha hands fit on phones without scrolling.** On an iPhone SE (375×667) you had to scroll to
+  reach half your Rummy cards and the Group, Ungroup and Sort buttons; on your own turn it was worse (all 14 cards
+  were below the chat bar). Even a 390×844 phone needed a scroll on your turn. Now:
+  - the cards in your hand overlap a little, so 13 or 14 cards sit in two rows. Each card still shows its number
+    and suit in the part you tap;
+  - the cards are a bit shorter, and the player boxes are two lines instead of three;
+  - Throw and Declare sit side by side, and so do Group, Ungroup and Sort;
+  - on your own Rummy turn, the player boxes and the meld tip step aside (the banner says what to do).
+
+  | Phone | Rummy, waiting | Rummy, your turn | Kazhutha |
+  | --- | --- | --- | --- |
+  | 390×844 | fits | fits (needed 112 px of scrolling) | fits |
+  | iPhone SE (375×667) | fits (needed 212 px) | fits (needed 359 px) | fits (needed 52 px) |
+  | 360×640 | cards fit; Group, Ungroup and Sort need a 43 px scroll (needed 239 px) | fits (needed 386 px) | fits (needed 79 px) |
+
+  On a 320×568 phone you still scroll. Taller phones keep the full-size cards.
+
 ## Small phones (version 46)
 
 - **Bigger Ludo and Thaayam boards on small phones.** The board used to shrink to whatever space was left, so on

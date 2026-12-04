@@ -1091,6 +1091,38 @@ body[data-page="room"] .piles { gap: var(--s4); }
 body[data-page="room"] .stage > .hand { padding: var(--s2) var(--s3); }
 body[data-page="room"] .hand .grp { padding: var(--s2); }
 body[data-page="room"] .hand-tip { line-height: 1.35; }
+/* Phones up to 900px tall (360x640, 375x667, 390x844): the whole hand and every hand button fit without scrolling. The cards overlap 8px
+   (each keeps a 36px strip you can tap, with the corner rank and suit inside it) and are 8px shorter, a player chip is
+   two lines, and Throw and Declare share one row. The 8px right padding on a row holds the last card's overhang. */
+@media (max-height: 900px) {
+  body[data-page="room"] .stage > .card.piles { padding: var(--s2) var(--s3); }
+  body[data-page="room"] .piles .pile { gap: 2px; }
+  body[data-page="room"] .stage > .hand { gap: var(--s2); }
+  body[data-page="room"] .hand .grp { padding: var(--s1) var(--s2) var(--s2); gap: 0; }
+  body[data-page="room"] .hand .grp-cards { gap: 4px 0; padding: 4px 8px 0 0; }
+  body[data-page="room"] .hand .grp-cards > * { margin-right: -8px; }
+  body[data-page="room"] .stage .pc:not(.pc-sm) { height: calc(var(--card-h) - 8px); }
+  body[data-page="room"] .hand .pc { box-shadow: -2px 0 4px rgba(0, 0, 0, .22); }
+  body[data-page="room"] .hand .pc.is-sel { transform: translateY(-6px); }
+  body[data-page="room"] .tools-turn { flex-wrap: nowrap; }
+  body[data-page="room"] .tools-turn .btn { flex: 1 1 0; min-width: 0; min-height: var(--tap); padding: var(--s1) var(--s2); font-size: var(--fs-sm); line-height: 1.15; }
+  body[data-page="room"] .opp { grid-template-columns: auto 1fr; column-gap: var(--s2); flex-basis: 168px; }
+  body[data-page="room"] .opp > .player-head { grid-column: 1 / -1; flex-wrap: nowrap; min-width: 0; }
+  body[data-page="room"] .opp .seat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* Rummy, your turn: every hand holds 13 cards, so the player strip steps aside while you draw and throw */
+  body[data-page="room"] .stage:has(> .hand > .tools-turn) > .opps { display: none; }
+  body[data-page="room"] .tools-turn { border-bottom: 0; padding-bottom: 0; }
+  body[data-page="room"] .stage > .kz-table { padding: var(--s2) var(--s3); gap: var(--s1); }
+  body[data-page="room"] .kz-table .eyebrow { font-size: .75rem; }
+  body[data-page="room"] .piles .pile-label { line-height: 1.2; }
+  body[data-page="room"] .piles .pile-note { line-height: 1.2; }
+  /* on your own turn the banner says what to do, so the meld tip line steps aside */
+  body[data-page="room"] .hand:has(> .tools-turn) > .hand-tip { display: none; }
+  body[data-page="room"] .hand > .tools:not(.tools-turn) { flex-wrap: nowrap; }
+  body[data-page="room"] .hand > .tools:not(.tools-turn) .btn { flex: 1 1 auto; min-width: 0; padding: var(--s1) var(--s2); }
+  body[data-page="room"] .banner { font-size: var(--fs-sm); padding: var(--s1) var(--s3); min-height: var(--tap); align-content: center; }
+  body[data-page="room"] .hand-tip { font-size: .8rem; line-height: 1.25; }
+}
 body[data-page="room"] > .foot { display: none; }
 
 /* ---------------------------------------------------------------- icons on boards and controls */

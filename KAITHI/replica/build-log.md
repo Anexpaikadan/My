@@ -393,3 +393,15 @@ Checked the board animations, their sounds and the music against the game-detail
 - Forms and error states, checked by hand script: an empty or spaces-only nickname gives a `role=alert` error with focus back on the field; names are capped at 24 characters; an unknown room shows "Room not found" with Make a room; a full or started room says so and offers Try to rejoin; offline, the chat bar shows Reconnecting, Throw gives the "No connection" toast and the denied shake, and the room recovers when back online.
 - Not changed (a design call): at 375x667 Rummy scrolls 212 px to reach the last hand cards and the Group, Ungroup and Sort buttons; Kazhutha scrolls 52 px.
 
+
+## v47: the whole hand on one screen
+
+- The fit was measured for both seats and for the turn seat after drawing (new `tests/e2e/handfit_e2e.js`, `KG_SIZES`, `KG_SHOTS`, exits 1 when a hand card or hand button is under the chat bar). Before: Rummy needed 212 px of scrolling at 375x667 waiting and 359 px on your turn, 386 px on your turn at 360x640, and even 112 px on your turn at 390x844. Kazhutha needed 52 to 79 px.
+- At `max-height: 900px` (style.css, after the Rummy piles rules):
+  - hand cards overlap 8 px (`margin-right: -8px`, an 8 px right padding on the row holds the overhang), so each card keeps a 36 px tap strip with its rank and suit inside; 13 or 14 cards make two rows;
+  - every room `.pc` is 8 px shorter; the piles card, Kazhutha table and hand groups use tighter padding;
+  - `.opp` is two lines (name and badges, then count and score), at least 168 px wide so "Donkey points" is not cut;
+  - Throw and Declare share one row, and so do Group, Ungroup and Sort (they wrapped to two rows before);
+  - the banner is one line at 44 px; the meld tip is .8rem;
+  - on your own Rummy turn (`.stage:has(> .hand > .tools-turn)`) the player strip and the meld tip are hidden. Every Rummy hand holds 13 cards, so the strip tells you little while you throw, and the banner says what to do.
+- After: everything fits at 390x844, 375x667 and 412x915, waiting and on your turn. At 360x640, Kazhutha and the Rummy turn fit; the waiting Rummy hand fits but the Group, Ungroup and Sort row needs 43 px. 320x568 still scrolls.
