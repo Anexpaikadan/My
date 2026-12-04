@@ -108,6 +108,17 @@ Encoded mono, 44.1 kHz, MP3 64 kbps, with a gain so they sit at about the same l
 
 Credit is not required (CC0); we name the authors here anyway.
 
+**Loop seams (checked v42).** Measured at the loop point (last sample before against first sample after, and the
+level 0.5 s each side) with a seam preview of 6 s either side:
+- `bgm-dice`: clean as shipped.
+- `bgm-cards`: the source file itself jumps 0.058 at its seam (a click; a normal step is 0.021 at the 99th
+  percentile). Re-encoded with `atrim=0:76.8`, a 5 ms fade-in and a 5 ms fade-out and `volume=5.3dB`: the jump is
+  now 0.002, level -20.2 dB before the seam and -18.2 dB after. A 5 ms dip is far too short to hear.
+
+**To replace them with your own tracks:** the Suno prompts (two designed loops, cards 96 bpm, dice 136 bpm, both D
+major) are kept outside the repo; cut the loop body with the game-asset-pipeline skill's `find_loop.py`, then
+update `BGM` (`file`, `len`) in `assets/app.js` and this table.
+
 **How it plays** (`Sound.music()` in `assets/app.js`):
 - only while a game is being played: not in the lobby, and it fades out on the result card as the win or lose tune plays;
 - only the current game's track is loaded, when the game starts (decoded in memory, about 13 MB at most);
