@@ -178,7 +178,7 @@ function render(v) {
 
 - **App shell: pages never scroll like web pages.** Pages with a tab bar, and the room, are `100dvh` with `overflow: hidden`. Only `main` (or `#stage` in the room) scrolls, with `overscroll-behavior: contain`, and only when a phone is too short. Lay new screens out to fit 390×844 without scrolling. Check it with `scrollHeight <= clientHeight`.
 - In the room, `#stage` is a **size container**. Boards take the height that is left: `width: min(100%, Npx, calc(100cqh - var(--board-rest)))`. Opponents are a one-line horizontal strip (`.opps`), and the die and Throw button share one row (`.th-dice`) under the board.
-- **Card hands fit on one screen.** On phones up to 900 px tall the hand cards overlap 8 px in two rows, and on your own Rummy turn the player strip steps aside. Check any change to the card rooms with `tests/e2e/handfit_e2e.js` (it exits 1 if a hand card or button sits under the chat bar).
+- **Every game fits on a phone down to 320×568.** Card hands overlap 8 px in two rows (phones up to 900 px tall), and the room tightens in steps at `max-height` 700, 660 and 600 px and `max-width` 340 px (style.css, after the Rummy piles rules). Check any room change with `tests/e2e/handfit_e2e.js` and `tests/e2e/boardfit_e2e.js`: they exit 1 if a hand card or a stage button sits under the chat bar.
 - Choosing a game opens a native `<dialog id="game-sheet">`: a bottom sheet on phones, centred from 560px up. It holds the nickname, that game's options (`[data-for=game]`), its rules and both Play buttons. Use the same pattern for any new "next step" pop-up.
 - **Never give an element inside a sized box a % padding or gap.** Percentages come from the parent's *width*. That squashed the die's dots to 0px. Size from a custom property instead (`--die`).
 
@@ -230,7 +230,8 @@ function render(v) {
    php tests/ludo_rules_test.php                          # and the other *_rules_test.php
    rm -rf /tmp/kg_rl; python3 tests/ludo_api_test.py      # clear the rate limit between suites
    NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # gamefeel, game_window, ludo, voice, motion
-   NODE_PATH=$(npm root -g) node tests/e2e/handfit_e2e.js # Rummy and Kazhutha hands fit (KG_SIZES=360x640 too)
+   NODE_PATH=$(npm root -g) node tests/e2e/handfit_e2e.js # Rummy and Kazhutha hands fit at 320x568 to 390x844
+   NODE_PATH=$(npm root -g) KG_ALL=1 node tests/e2e/boardfit_e2e.js # Throw and "This is the Kallan" on screen for every seat
    NODE_PATH=$(npm root -g) node tests/e2e/uiaudit_e2e.js # every screen: tap size, contrast, names, overflow (KG_LANG=ml too)
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.

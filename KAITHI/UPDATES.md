@@ -3,6 +3,30 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## The smallest phones too: 320×568 (version 49)
+
+Every game now plays on a 320×568 phone (the smallest still in use, like the first iPhone SE) without scrolling to
+reach a card or a button. Checked for every seat, waiting and on your turn, at 320×568, 360×640, 375×667 and 390×844.
+
+- **Rummy and Kazhutha:** on 320 px wide phones the cards are 40 px wide, so 7 fit in a row and your hand is two rows.
+  On phones 600 px tall or shorter the cards are a little shorter, the meld tip and pile captions step aside (each
+  group still says "Pure sequence" or "Not a meld", and each pile keeps its note: "8s are jokers", "24 left",
+  "Tap to take"). The suit (or JKR) on a card now sits in the part you can see, never under the next card.
+- **Kallan-Police:** on phones 700 px tall or shorter (360×640 and 375×667 too) the police could not see every
+  suspect and their "This is the Kallan" button at once. Now the chits on the table are a slim strip with the icon
+  beside the name, your own chit card is smaller, and while you choose as the police it steps aside (the banner says
+  "You are the Police!"). On the smallest phones each player's total sits beside their name.
+- **Ludo and Thaayam:** on 320×568 the Throw button was below the chat bar. The die and Throw button are 44 px now,
+  the player boxes are two lines, and the gaps are tighter. The Ludo board keeps its 238 px; the Thaayam board grew
+  from 198 to 222 px.
+- **Player boxes:** on 320 px wide phones the in-game player boxes drop the "Host" badge (the lobby still shows it),
+  so names no longer shrink to "A...".
+- **Home:** on 320×568 all five game tiles fit (the Ludo tile was half under the footer). Tiles show the icon and
+  name; the set-up sheet has the description.
+- **Join a room:** on 320 px phones "Make your own room instead" wrapped to two big lines and slid under the footer.
+  Big buttons use a slightly smaller font there.
+- **Chat reactions** fit on one row on 320 px phones.
+
 ## 360×640 phones: the whole Rummy hand too (version 48)
 
 - **No more scrolling for Group, Ungroup and Sort on 360×640 phones.** On phones 660 px tall or shorter, the pile

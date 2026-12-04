@@ -413,3 +413,14 @@ Checked the board animations, their sounds and the music against the game-detail
 - `handfit_e2e.js`: all views fit at 360x640, 375x667 and 390x844, waiting and on your turn.
 - `.emoji-row` at max-width 380px: `gap: 4px; padding-inline: 0; justify-content: space-between`. The v46 8px gap made 7 reactions 380px wide, so 😈 sat at 360-368px, off screen (the row scrolls, with no hint). Now at 360 the 44px boxes are 9px apart and end at 360; 375 and 390 unchanged in look; 320 still scrolls 12px.
 - Audit at 360x640: no offscreen findings left. Remaining spacing findings are the overlapping hand cards and the lobby's Invite on WhatsApp button 7px above the chat bar at the top of a scrolled stage (it scrolls clear).
+
+## v49: 320x568, and every game at every small size
+
+- New `tests/e2e/boardfit_e2e.js` (Thaayam, Ludo, Kallan-Police; `KG_ALL=1` checks every seat): every stage button above the chat bar. Both fit tests clear `/tmp/kg_rl` before each room so a long run is not rate limited; `handfit_e2e.js` now defaults to 320x568, 360x640, 375x667 and 390x844.
+- Found by the new test: Kallan-Police at 360x640 and 375x667 hid the police's "This is the Kallan" buttons (150 and 90 px of scrolling); Ludo and Thaayam at 320x568 hid Throw; Rummy needed 152 px and Kazhutha 82 px at 320x568.
+- `max-height: 700px`: KP table chits are a 44px strip (`grid-auto-flow: column`, icon beside the name; the selector needs `.table-grid .player .chit` to beat the later 66px rule); own chit 84x64; while the police guesses (`.stage:has(.player-suspect)`) the own-chit card is hidden; stamp 40px.
+- `max-width: 340px`: room `--card-w: 40px` (7 cards a row with the 8px overlap; the tap strip is 32px wide, 46px tall); hand and piles padding-inline 8px; in-game `.opp`/`.player` hide the Host badge; badges never wrap.
+- `max-height: 600px`: hand and trick cards 46px; slimmer voice bar; Kazhutha table text tighter; banner 32px, .8rem; tool buttons .8rem; Rummy meld tip and pile labels hidden (pile notes stay); KP total beside the name (`grid-template-columns: 1fr auto`); 44px die and Throw; chip count line `flex: 1 1 0; min-width: 4.5em` so count and score share a row; board card padding 4px with matching min-heights (Ludo board stays 238); stage gap 4px and bottom padding chat bar + 4px.
+- Overlapped hand cards get `padding-right: 13px` (not the row's last), so the suit or JKR centres in the visible strip (JKR showed as "JKI").
+- Home at max-height 600: tiles drop the description and min-height (all five on screen at 320x568). `.btn-lg` 1.05rem at max-width 340 (join page). `.emoji-row` gap 0 at max-width 340 (7 boxes of 44px, 2px apart, no sideways scroll).
+- Left: app.php (Get the app) scrolls 133 px at 320x568; it is a reading page. The game sheet's rules row scrolls under the fixed Play buttons, as designed.

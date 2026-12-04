@@ -1,12 +1,13 @@
 // Hand fit: on each phone size, every Rummy and Kazhutha hand card and hand button is above the chat bar, with no
 // sideways overflow. Rummy is checked for both seats, the turn seat after drawing (Throw and Declare showing).
-// Needs the dev server on :8080 and the DB. Sizes: KG_SIZES=WxH,... (default 375x667,390x844). KG_SHOTS=dir saves
+// Needs the dev server on :8080 and the DB. Sizes: KG_SIZES=WxH,... (default 320x568,360x640,375x667,390x844). KG_SHOTS=dir saves
 // screenshots. Exits 1 when any view needs scrolling to reach a card or button.
 const { chromium } = require('playwright'); const ROOT = 'http://127.0.0.1:8080/'; const S = process.env.KG_SHOTS;
-const sizes = (process.env.KG_SIZES || '375x667,390x844').split(',').map(s => s.split('x').map(Number));
+const sizes = (process.env.KG_SIZES || '320x568,360x640,375x667,390x844').split(',').map(s => s.split('x').map(Number));
 (async () => {
   const b = await chromium.launch(); let bad = 0;
   for (const [w, h] of sizes) for (const game of ['rummy', 'kazhutha']) {
+    require('fs').rmSync('/tmp/kg_rl', { recursive: true, force: true });   // the local rate limit would stop a long run
     const ps = [];
     for (const name of ['Anu', 'Biju', 'Chinnu']) {
       const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
