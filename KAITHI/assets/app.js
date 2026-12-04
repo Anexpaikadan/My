@@ -2948,21 +2948,26 @@
     // S7 Final results
     function renderFinal(v) {
       const rummy = v.room.game === 'rummy' || v.room.game === 'kazhutha'; // fewest points wins
-      const ranked = [...v.players].filter(p => !p.left || !rummy)
-        .sort((a, b) => (rummy ? a.score - b.score : b.score - a.score));
+      // same rules as the server's "Game over" message: players who left can't win, and equal scores share a place
+      const better = (a, b) => (rummy ? a.score - b.score : b.score - a.score);
+      const playing = v.players.filter(p => !p.left).sort(better);
+      const ranked = [...playing, ...(rummy ? [] : v.players.filter(p => p.left).sort(better))];
+      const place = p => (p.left ? null : 1 + playing.filter(q => better(q, p) < 0).length);
+      const winners = playing.filter(p => place(p) === 1);
       const medals = ['🥇', '🥈', '🥉'];
+      const medalOf = p => (p.left ? '–' : medals[place(p) - 1] || String(place(p)));
       // the big moment plays once per finished game, not again on every redraw of the same result
       const finalKey = v.room.code + ':' + v.room.rounds_total + ':' + ranked.map(p => p.seat + '=' + p.score).join(',');
       const fresh = S.finalKey !== finalKey;
       S.finalKey = finalKey;
-      const iWon = ranked.length > 0 && ranked[0].seat === v.me.seat;
+      const iWon = winners.some(p => p.seat === v.me.seat);
       const list = el('ol', { class: 'ranking' });
-      ranked.forEach((p, i) => list.append(el('li', { class: 'rank' + (i === 0 ? ' rank-top' : ''), style: `--i: ${i}` },
-        el('span', { class: 'rank-medal', 'aria-hidden': 'true', text: medals[i] || String(i + 1) }),
+      ranked.forEach((p, i) => list.append(el('li', { class: 'rank' + (place(p) === 1 ? ' rank-top' : ''), style: `--i: ${i}` },
+        el('span', { class: 'rank-medal', 'aria-hidden': 'true', text: medalOf(p) }),
         el('span', { class: 'seat-name', text: p.name }), badges(p),
         el('b', { class: 'rank-score', 'data-score': String(p.score), text: String(p.score) }))));
 
-      const lines = ranked.map((p, i) => `${medals[i] || (i + 1) + '.'} ${p.name} — ${p.score}`);
+      const lines = ranked.map(p => `${p.left ? '–' : medals[place(p) - 1] || place(p) + '.'} ${p.name} — ${p.score}`);
       const home = location.href.replace(/room\.php.*$/, '');
       const shareText = T('final.share_text', {
         game: T('game.' + v.room.game), rounds: roundsLabel(v.room), lines: lines.join('\n'), url: home,
@@ -2974,7 +2979,8 @@
           el('span', { class: 'rh-badge', 'aria-hidden': 'true' }, icon(iWon ? 'trophy' : 'medal')),
           el('strong', { class: 'rh-title', text: T(iWon ? 'fx.you_win' : 'fx.good_game') })),
         el('p', { class: 'eyebrow', text: T(rummy ? 'final.over_rummy' : 'final.over') }),
-        ranked.length > 0 && el('h2', { text: T('final.wins', { name: ranked[0].name }) }),
+        winners.length > 0 && el('h2', { text: winners.length === 1 ? T('final.wins', { name: winners[0].name })
+          : T('final.tie', { names: winners.map(p => p.name).join(' & ') }) }),
         list,
         v.me.is_host
           ? el('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: (e) => act('rematch', {}, e.currentTarget) }, T('final.rematch'))

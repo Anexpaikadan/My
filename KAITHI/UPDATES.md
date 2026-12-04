@@ -3,6 +3,18 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Every game played to the end, and fairer results (version 54)
+
+All five games were played start to finish by test players, again and again: 65 full matches with random moves,
+10 more where every player just waits for the timer, players leaving in the middle, and every game also played on
+screens from a small 320-wide phone to a laptop. The scores, the turns, the timers and Rematch all worked, and no
+player could ever see another player's hidden cards or chits. One thing on the result card was wrong and is fixed:
+
+- **Ties.** When two or more players finish with the same score, the card now says they **share the win**, and they
+  all get the gold medal. Before, it named only one of them as the winner.
+- **Players who left.** Someone who left the game can no longer be shown as the winner. They now appear at the end
+  of the list with a dash instead of a medal.
+
 ## A relay for voice calls: Metered TURN (version 53)
 
 Some mobile networks can't connect two phones directly, so those players couldn't hear each other. KAITHI can now

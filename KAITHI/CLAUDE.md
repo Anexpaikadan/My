@@ -235,6 +235,8 @@ function render(v) {
    NODE_PATH=$(npm root -g) node tests/e2e/handfit_e2e.js # Rummy and Kazhutha hands fit at 320x568 to 390x844
    NODE_PATH=$(npm root -g) KG_ALL=1 node tests/e2e/boardfit_e2e.js # Throw and "This is the Kallan" on screen for every seat
    NODE_PATH=$(npm root -g) node tests/e2e/uiaudit_e2e.js # every screen: tap size, contrast, names, overflow (KG_LANG=ml too)
+   rm -rf /tmp/kg_rl; SEED=1 python3 tests/bots_play_test.py   # bots play every game to the end: no leaks, scores add up, rematch
+   NODE_PATH=$(npm root -g) node tests/e2e/play_all_e2e.js # every game played to the result card on 4 screen sizes
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.
 9. Game music: `Sound.music('cards' | 'dice' | null)` is called on every render (idempotent). Step it back with `Sound.duck(reason, level)` (`call`, `min`; tunes duck it themselves). The sound button cycles `on → fx → off` (`data-step`); never add another round button to the room's top bar: at 390 px it squeezes the game name out.

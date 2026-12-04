@@ -455,3 +455,11 @@ Checked the board animations, their sounds and the music against the game-detail
 - Developer page: `dev_stats()['voice_relay']` from `voice_relay_status()` (how it is set up, whether a TURN entry came back) → "Voice relay" stat and a `#relay-warning` note.
 - New `tests/turn_test.php` (18 checks) with `tests/fixtures/fake_metered.php` on :8093 (modes ok, down, junk; 401 on a wrong key). Checked by hand: admin dashboard in all three states; `voice_join` hands out STUN + Metered entries without the key; voice_e2e 21/21 with Metered set.
 - Metered's docs could not be fetched from this sandbox (the host is not allowed), so the endpoint and hosts follow Metered's published format from memory; the cleaner and fallbacks make a different answer harmless, and the admin line shows whether it worked on the live site.
+
+## v54: all games played to the end
+
+- New `tests/bots_play_test.py`: random legal-move bots for all five games through the API (env `SEED`, `IDLE` for the share of turns left to the timer, `NO_SHOW`). Checks every move is accepted, no hidden card or chit leaks in any view (Kazhutha's trick, last trick and picked-up cards count as public), the game finishes after `rounds_total`, Kallan-Police points add up to 1900 per round, leaving mid-game, and Rematch. Ran 65 random matches and 10 all-timer matches: 0 problems.
+- New `tests/e2e/play_all_e2e.js`: plays each game to the end with phones at 390, 360, 320 and a 1280 laptop open; no script errors, every screen shows the result, the host's Rematch works (33/33).
+- Fixed in `renderFinal`: places are worked out from scores (equal score, equal place), so a tie gives every tied player 🥇 and the heading `final.tie` ("{names} share the win!"); players who left are left out of the places, listed last with "–", and never named winner. `iWon` is true for every tied winner. Share text uses the same places.
+- Checked at 320×568: every result-card button scrolls clear of the chat bar.
+
