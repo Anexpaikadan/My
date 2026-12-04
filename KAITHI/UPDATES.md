@@ -3,6 +3,22 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Small phones (version 46)
+
+- **Bigger Ludo and Thaayam boards on small phones.** The board used to shrink to whatever space was left, so on
+  small phones the Ludo squares were too small to tap:
+
+  | Phone | Ludo board before | Ludo board now |
+  | --- | --- | --- |
+  | 360×640 | 180 px | 238 px |
+  | iPhone SE (375×667) | 207 px | 248 px |
+  | 320×568 | 108 px | 238 px |
+
+  On 360×640 and up, the Throw button still fits on screen. On 320×568 you scroll a little to reach it.
+- **The game name shows on the narrowest phones.** At 320 px wide it was cut to one letter ("K."). The language
+  button now hides there (switch language on the home page), and the name fits.
+- **More room between taps:** the chat reactions and the language button above the tab bar sit 8 px apart now.
+
 ## Easier to read and tap (versions 44 and 45)
 
 - **No more false "something broke" card.** On some Android phones the room showed the error card for a harmless

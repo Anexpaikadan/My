@@ -7,8 +7,12 @@
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const ROOT = process.env.KG_URL || 'http://127.0.0.1:8080/';
-const SIZES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
-                desk: { viewport: { width: 1440, height: 900 } } };
+let SIZES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+              desk: { viewport: { width: 1440, height: 900 } } };
+// KG_SIZES=360x640,320x568 audits other phone sizes instead; KG_FONT=125 sets the root text size (a phone's large-text
+// setting); KG_CALM=1 turns on reduced motion
+if (process.env.KG_SIZES) SIZES = Object.fromEntries(process.env.KG_SIZES.split(',').map(wh => { const [width, height] = wh.split('x').map(Number);
+  return ['p' + width, { viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]; }));
 const sql = q => execFileSync('mysql', ['-ukg', '-pkgpass', 'kg', '-N', '-e', q]).toString();
 
 // Runs inside the page: returns a list of findings for the screen as it is now.
@@ -31,6 +35,17 @@ function audit() {
       || n.textContent || n.getAttribute('title') || n.getAttribute('alt') || n.value || n.placeholder || '').trim();
     const labelled = n.id && document.querySelector(`label[for="${n.id}"]`) || n.closest('label');
     if (!name && !labelled) out.push(['name', desc(n)]);
+  }
+  // neighbouring tap targets closer than 8px apart (easy to hit the wrong one)
+  const onTop = n => { const r = n.getBoundingClientRect(); const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+    const hit = document.elementFromPoint(x, y); return hit && (n === hit || n.contains(hit)); };
+  const taps = [...document.querySelectorAll('button, a[href], [role=button], summary, input, select')].filter(n => vis(n) && !n.disabled && onTop(n)).map(n => [n, n.getBoundingClientRect()]);
+  for (let i = 0; i < taps.length; i++) for (let j = i + 1; j < taps.length; j++) {
+    const [na, a] = taps[i], [nb, b] = taps[j];
+    if (na.contains(nb) || nb.contains(na) || (na.classList.contains('tab') && nb.classList.contains('tab'))) continue;
+    const gx = Math.max(b.left - a.right, a.left - b.right), gy = Math.max(b.top - a.bottom, a.top - b.bottom);
+    if (gx < 0 && gy < 0) out.push(['overlap', `${desc(na)} and ${desc(nb)}`]);
+    else if (Math.max(gx, gy) < 8 && Math.min(gx, gy) < 0 && (a.width < 64 || b.width < 64 || a.height < 64 || b.height < 64)) out.push(['spacing', `${Math.round(Math.max(gx, gy))}px ${desc(na)} | ${desc(nb)}`]);
   }
   for (const n of document.querySelectorAll('img')) if (vis(n) && !n.hasAttribute('alt')) out.push(['alt', n.src.split('/').pop()]);
   // text: size and contrast
@@ -79,8 +94,10 @@ function audit() {
   async function player(name, size) {
     const ctx = await browser.newContext(SIZES[size]);
     await ctx.addInitScript(() => { sessionStorage.setItem('kg_splash', '1'); });
+    if (process.env.KG_FONT) await ctx.addInitScript(f => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = f + '%'; }); }, process.env.KG_FONT);
     if (process.env.KG_LANG) await ctx.addCookies([{ name: 'kg_lang', value: process.env.KG_LANG, url: ROOT }]);
     const page = await ctx.newPage();
+    if (process.env.KG_CALM) await page.emulateMedia({ reducedMotion: 'reduce' });
     page.on('pageerror', e => errors.push(`${name}/${size}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(`${name}/${size}: ${m.text()}`); });
     await page.goto(ROOT + 'offline.html');

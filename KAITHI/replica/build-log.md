@@ -384,3 +384,12 @@ Checked the board animations, their sounds and the music against the game-detail
 - Left as is: `.th-count` (a 9.9 px number drawn inside a pawn dot, which must fit the dot).
 - All 9 e2e suites pass (165 checks).
 
+## v46: small phones, second UI/UX pass
+
+- `uiaudit_e2e.js` gains: `KG_SIZES=WxH,...` (other phone sizes), `KG_FONT=125` (large system text), `KG_CALM=1` (reduced motion), a spacing check (neighbouring tap targets under 8 px apart; only targets on top at their centre count, and tab-bar cells are skipped), and an overlap check. Runs: 320x568, 360x640, 375x667, 125% text, reduced motion and Malayalam. No console errors in any run, and no sideways overflow.
+- Boards: the old `width: min(100%, N, 100cqh - --board-rest 262px)` guessed the rows around the board. At 375x667 that left 40 px unused, and boards came out at 108, 180 and 207 px at 320, 360 and 375. Now `.stage > .th-wrap` is `flex: 1 1 0` and a size container itself; the board is `min(100%, max, 100cqh)` of its own card, with floors of 240 px (Ludo) and 200 px (Thaayam). The legend shows only at 380 px card height and up. At max-height 700 the stage rows sit 8 px apart. Measured: Ludo is 238 at 360x640 and 248 at 375x667 with Throw on screen; 320x568 is 238 and scrolls. 390x844 and up are unchanged (348 and 370).
+- Top bar at 360 px and below: the room's `.topbar-lang` is hidden and the title is .875rem. Before, at 320 px, the name was "R." or "K. P. R.".
+- Spacing: `.emoji-row` gap is 8 px; the footer above the tab bar has 8 px bottom padding.
+- Forms and error states, checked by hand script: an empty or spaces-only nickname gives a `role=alert` error with focus back on the field; names are capped at 24 characters; an unknown room shows "Room not found" with Make a room; a full or started room says so and offers Try to rejoin; offline, the chat bar shows Reconnecting, Throw gives the "No connection" toast and the denied shake, and the room recovers when back online.
+- Not changed (a design call): at 375x667 Rummy scrolls 212 px to reach the last hand cards and the Group, Ungroup and Sort buttons; Kazhutha scrolls 52 px.
+
