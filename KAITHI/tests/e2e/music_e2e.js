@@ -71,7 +71,7 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   check(fits, 'the top bar fits on a 390 px phone, with the game name in full');
   await btn.click();
   check(await a.until(() => window.KG_SOUND.musicNow === null) && await step() === 'fx', 'tap 1: the music fades out, the effects stay');
-  check((await a.locator('.toast').last().textContent()) === 'Music off · sound effects on', 'a short message says what the tap did');
+  check((await a.locator('.toast').last().textContent()) === 'Music and background off · sound effects on', 'a short message says what the tap did');
   await a.screenshot({ path: path.join(SHOTS, 'M1-music-off-390.png'), clip: { x: 0, y: 0, width: 390, height: 120 } });
   await a.reload();
   await a.locator('.ld-board').waitFor();
@@ -101,7 +101,7 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   check(m.state === 'running', 'the audio is really running (not just scheduled)');
 
   console.log('6. your own move sounds once, on the tap (no echo when the server confirms it)');
-  const sfxOf = (p) => p.evaluate(() => window.KG_SFX_LOG.filter(x => !x[0].startsWith('music:')).map(x => x[0]));
+  const sfxOf = (p) => p.evaluate(() => window.KG_SFX_LOG.filter(x => !/^(music|amb)/.test(x[0])).map(x => x[0]));
   const clear = (p) => p.evaluate(() => { window.KG_SFX_LOG.length = 0; });
   await b.goto(ROOT + 'room.php?r=' + code);
   await a.locator('.hand .pc').first().waitFor();
@@ -122,6 +122,7 @@ const check = (c, label) => { c ? pass++ : fail++; console.log(c ? '  ok   ' : '
   await mover.locator('.hand .pc').first().click();
   await mover.locator('.tools-turn .btn-primary').click();
   await mover.waitForTimeout(1500);
+  await watcher.until(() => window.KG_SFX_LOG.some(x => x[0] === 'turn'), 5000);   // the chime lands 350 ms after the poll brings the throw
   mine = await sfxOf(mover);
   check(mine.filter(x => x === 'play').length === 1 && mine.filter(x => x === 'tap').length === 0,
     `throwing: one "play", and the card pick has no extra click (${mine.join(' ')})`);

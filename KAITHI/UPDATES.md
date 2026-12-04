@@ -3,6 +3,21 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Kerala ambience (version 43)
+
+- **The sound of a Kerala evening in the room.** While you wait in the lobby and while you play, a soft background
+  plays from real recordings, chosen by the time on your phone:
+  - by day: cicadas, and now and then a crow;
+  - at night: cicadas, and frogs croaking to each other;
+  - in the monsoon months (June to September): rain, with frogs at night.
+- **It stays in the background:** it's quieter than the music, drops to half when the game music plays, steps back
+  in a voice call or while you chat, and stops when the app is in the background.
+- **The sound button's music step turns it off too.** The messages now say "music and background".
+
+## Smoother card-game music (version 42)
+
+- The card-game music had a faint click every time it looped. It's gone.
+
 ## Polish from a quality check (versions 40 and 41)
 
 - **Your own moves sound once, straight away:**

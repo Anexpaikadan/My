@@ -355,3 +355,15 @@ Checked the board animations, their sounds and the music against the game-detail
 - **Moved ahead:** music decode now happens in the lobby (`Sound.prepareMusic`).
 - **Measured, open:** game start on a 4× throttled 390×844 phone: median 16.7 ms, p99 16.8 ms, one start frame of 80 to 150 ms with or without music (the new-game render; ±33 ms run to run). Not fixed in this pass.
 - Tests: new layout_e2e.js (8), music_e2e.js now 24; all suites pass.
+
+## v42: music seam
+
+- `bgm-cards` clicked at its loop point (the source jumps 0.058; normal 99th-pct step 0.021). Re-encoded with 5 ms fades at each end: jump 0.002. `bgm-dice` measured clean. Seam previews (6 s each side) made for listening.
+- Suno prompts for custom loops written (cards 96 bpm, dice 136 bpm, D major), kept outside the repo.
+
+## v43: Kerala ambience
+
+- 7 CC0 recordings from the OpenGameArt sound-effect mirror (second source besides Kenney; hashes checked): cicada and rain beds with baked crossfades (24 s, 36 s), 4 frog croaks, 1 crow. 505,570 bytes.
+- `Sound.ambience(bool)` in the room; scene from clock and month (day, night, rain, rain-night); calls on random timers, pitch, volume and pan; level 0.22, half under music; follows the music switch and ducking.
+- Tests: new `ambience_e2e.js` (18). music_e2e's watcher check waited a fixed 1.5 s and missed the 350 ms-delayed chime after a slower poll; it now waits for the chime (measured gap still exactly 350 ms). music 24, boardfx 25, layout 8 pass.
+

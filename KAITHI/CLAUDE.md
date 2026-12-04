@@ -236,3 +236,4 @@ function render(v) {
 11. **Toasts:** one at a time (a new one replaces the old), `pointer-events: none`, fade out with `.is-out`.
 12. **Phone held sideways:** `turnPhone()` in app.js shows `.turn-card` when a coarse-pointer screen is in landscape (from `screen.orientation`, never the window shape, which flips when the keyboard opens).
 13. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.
+14. **Ambience:** `Sound.ambience(true|false)` is called on every render (idempotent): on in the lobby, game and result, off when the room is gone. Scenes live in `AMB_SCENES` (bed + spaced calls); bed files carry a baked crossfade and their exact length goes in `AMB_LEN`. It sits under the music and follows the music switch.

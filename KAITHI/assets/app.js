@@ -346,6 +346,7 @@
       return BGM_LEVEL * BGM[bgm.name].vol * duck.tune * duck.call * duck.min;
     }
     function rampBgm(tc = 0.35) {
+      rampAmb(Math.max(tc, 0.3));                      // the ambience follows the music's ducking, and halves under it
       if (!bgm) return;
       const g = bgm.gain.gain;
       g.cancelScheduledValues(ctx.currentTime);
@@ -355,6 +356,7 @@
       if (!bgm) return;
       const b = bgm;
       bgm = null;
+      rampAmb(1);                                      // music gone: the ambience comes back up
       b.gain.gain.cancelScheduledValues(ctx.currentTime);
       b.gain.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
       setTimeout(() => { try { b.src.stop(); } catch { /* already stopped */ } b.gain.disconnect(); }, fade * 1000 + 300);
@@ -395,10 +397,118 @@
     }
 
     function musicSwitched() {
+      ambSwitched();
       if (!musicOn || !on) { if (ctx) stopBgm(0.4); return; }
       const w = wanted;
       wanted = null;
       music(w);
+    }
+
+    // ---- Kerala ambience in the room (assets/ambience, CC0 recordings; see AUDIO.md). A looping bed plus calls
+    // spaced out at random, picked from the phone's clock and month: cicadas and a crow by day, cicadas and frogs
+    // at night, rain in the monsoon (June to September, with frogs at night). It sits under the music (half level
+    // while music plays), steps back with it, and follows the music switch.
+    const AMB_SCENES = {
+      day: { bed: 'amb-cicada', bedVol: 1, calls: [{ takes: ['amb-crow-1'], every: [35, 80], vol: [0.35, 0.6], burst: [1, 2] }] },
+      night: { bed: 'amb-cicada', bedVol: 0.7, calls: [{ takes: ['amb-frog-1', 'amb-frog-2', 'amb-frog-3', 'amb-frog-4'], every: [7, 20], vol: [0.3, 0.6], burst: [1, 4] }] },
+      rain: { bed: 'amb-rain', bedVol: 1, calls: [] },
+      'rain-night': { bed: 'amb-rain', bedVol: 1, calls: [{ takes: ['amb-frog-1', 'amb-frog-2', 'amb-frog-3', 'amb-frog-4'], every: [6, 16], vol: [0.3, 0.55], burst: [2, 5] }] },
+    };
+    const AMB_LEN = { 'amb-cicada': 24, 'amb-rain': 36 };    // exact loop lengths (a crossfade is baked into each file)
+    const AMB_LEVEL = 0.22;
+    let ambWanted = false;
+    let amb = null;                // { scene, src, bus, timer }
+    const ambBufs = {};
+    function ambScene() {
+      if (window.KG_AMB_SCENE && AMB_SCENES[window.KG_AMB_SCENE]) return window.KG_AMB_SCENE;   // tests
+      const d = new Date(), h = d.getHours(), night = h < 6 || h >= 18, wet = d.getMonth() >= 5 && d.getMonth() <= 8;
+      return wet ? (night ? 'rain-night' : 'rain') : (night ? 'night' : 'day');
+    }
+    function loadAmb(f) {
+      if (!ambBufs[f]) {
+        ambBufs[f] = fetch('assets/ambience/' + f + '.mp3?v=' + (window.KG_ASSET_V || ''))
+          .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+          .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
+          .catch(() => { delete ambBufs[f]; return null; });
+      }
+      return ambBufs[f];
+    }
+    function ambLevel() {
+      if (!amb || !musicOn || !on) return 0;
+      return AMB_LEVEL * (bgm ? 0.5 : 1) * duck.tune * duck.call * duck.min;
+    }
+    function rampAmb(tc = 0.5) {
+      if (!amb) return;
+      amb.bus.gain.cancelScheduledValues(ctx.currentTime);
+      amb.bus.gain.setTargetAtTime(ambLevel(), ctx.currentTime, tc);
+    }
+    const rnd = ([a, b]) => a + Math.random() * (b - a);
+    function ambCall(a, c) {
+      a.timers.push(setTimeout(() => {
+        if (amb !== a) return;
+        if (!document.hidden) {
+          const n = Math.round(rnd(c.burst));          // a frog answers itself a few times, a crow calls once or twice
+          for (let i = 0; i < n; i++) {
+            loadAmb(c.takes[Math.floor(Math.random() * c.takes.length)]).then(buf => {
+              if (!buf || amb !== a) return;
+              const src = ctx.createBufferSource();
+              src.buffer = buf;
+              src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.1;
+              const g = ctx.createGain();
+              g.gain.value = rnd(c.vol);
+              let node = src.connect(g);
+              if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = (Math.random() - 0.5) * 1.4; node = node.connect(p); }
+              node.connect(a.bus);
+              src.start(ctx.currentTime + i * rnd([0.25, 0.7]));
+            });
+          }
+          if (window.KG_SFX_LOG) window.KG_SFX_LOG.push(['amb-call:' + c.takes[0], Math.round(performance.now())]);
+        }
+        ambCall(a, c);
+      }, rnd(c.every) * 1000));
+    }
+    function stopAmb(fade = 1.2) {
+      if (!amb) return;
+      const a = amb;
+      amb = null;
+      a.timers.forEach(clearTimeout);
+      a.bus.gain.cancelScheduledValues(ctx.currentTime);
+      a.bus.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+      setTimeout(() => { try { a.src && a.src.stop(); } catch { /* already stopped */ } a.bus.disconnect(); }, fade * 1000 + 300);
+    }
+    function ambience(want) {
+      want = !!want;
+      if (window.KG_SFX_LOG && want !== ambWanted) window.KG_SFX_LOG.push(['amb:' + (want ? ambScene() : 'stop'), Math.round(performance.now())]);
+      ambWanted = want;
+      if (!want) { if (ctx) stopAmb(); return; }
+      if (amb || !musicOn || !on || !ensure()) return;
+      const scene = ambScene(), S = AMB_SCENES[scene];
+      const bus = ctx.createGain();
+      bus.gain.value = 0;
+      bus.connect(master);
+      const a = amb = { scene, src: null, bus, timers: [] };
+      loadAmb(S.bed).then(buf => {
+        if (!buf || amb !== a) return;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const d = buf.getChannelData(0);
+        let lead = 0;                                  // skip the MP3's encoder silence, as the music does
+        while (lead < d.length && lead < ctx.sampleRate * 0.1 && Math.abs(d[lead]) < 1e-4) lead++;
+        src.loop = true;
+        src.loopStart = lead / buf.sampleRate;
+        src.loopEnd = Math.min(buf.duration, src.loopStart + AMB_LEN[S.bed]);
+        const g = ctx.createGain();
+        g.gain.value = S.bedVol;
+        src.connect(g).connect(bus);
+        src.start(ctx.currentTime + 0.05, src.loopStart);
+        a.src = src;
+        rampAmb(1);                                    // fades in over about 3 s
+      });
+      S.calls.forEach(c => ambCall(a, c));
+    }
+    function ambSwitched() {
+      if (!musicOn || !on) { if (ctx) stopAmb(0.4); return; }
+      if (ambWanted && !amb) { ambWanted = false; ambience(true); }
     }
 
     // Nothing plays while the app is in the background; the sound comes back with it.
@@ -453,6 +563,12 @@
       },
       /** Background music for this screen: 'cards', 'dice' or null (stop). Safe to call on every update. */
       music,
+      /** Kerala ambience in the room: true while in a room, false to stop. Safe to call on every update. */
+      ambience,
+      /** The ambience playing now (tests and the console): null, or its scene, target level and loop points. */
+      get ambNow() {
+        return amb ? { scene: amb.scene, level: +ambLevel().toFixed(3), gain: +amb.bus.gain.value.toFixed(3), loopStart: amb.src ? amb.src.loopStart : null, loopEnd: amb.src ? amb.src.loopEnd : null } : null;
+      },
       /** Load and decode a track ahead (in the lobby), so the game start doesn't pay for it. */
       prepareMusic(name) { if (BGM[name] && musicOn && on && ctx) loadBgm(name); },
       /** Step the music back for a reason ('call', 'min'): level 0..1, 1 = full. */
@@ -1939,11 +2055,14 @@
       // music only while a game is being played: it fades out as the result tune plays
       const track = v.room.game === 'ludo' || v.room.game === 'thaayam' ? 'dice' : 'cards';
       Sound.music(v.room.status === 'playing' ? track : null);
+      Sound.ambience(['waiting', 'playing', 'finished'].includes(v.room.status));   // Kerala ambience while in the room
       if (v.room.status === 'waiting') Sound.prepareMusic(track);     // decode it while everyone waits, not at the start
     }
 
     function renderGone(text) {
       clearTimeout(S.timer);
+      Sound.music(null);
+      Sound.ambience(false);
       stage.replaceChildren(el('section', { class: 'card stack center' },
         el('h2', { text }), el('a', { class: 'btn btn-primary', href: 'index.php', text: T('room.new_room') })));
     }

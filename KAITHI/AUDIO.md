@@ -131,6 +131,47 @@ update `BGM` (`file`, `len`) in `assets/app.js` and this table.
 back to sound and music. The icon shows the step (speaker, crossed note, crossed speaker) and a short message
 says what the tap did. Both choices are remembered (`kg_sound`, `kg_music`).
 
+### Kerala ambience (v43)
+
+Seven CC0 recordings from the **OpenGameArt sound-effect** mirror on GitHub (`zuujis-cc0/opengameart-sound-effect`;
+SHA-256 of every original checked against its manifest). They are in `assets/ambience/`, mono 44.1 kHz MP3 64 kbps.
+This is a second source next to the Kenney packs most effects come from.
+
+| File | Original (OpenGameArt page) | Author | Cut | Level (mean / peak) | Raw bytes | Shipped bytes |
+|---|---|---|---|---|---|---|
+| `amb-cicada.mp3` | `082526-cicadasounds2_0.ogg` ([cicada sounds](https://opengameart.org/content/cicada-sounds)) | syncopika | 5 to 32 s, 24 s loop, 3 s equal-power crossfade baked in, high-pass 250 Hz | -27 / -11.4 dB | 2,003,460 | 192,514 |
+| `amb-rain.mp3` | `amb_rain2.ogg` ([AMB Rain Loop 2](https://opengameart.org/content/amb-rain-loop-2)) | Kresiek The Furry | 512 to 552 s (the calmest stretch: no peaks over -5 dB), 36 s loop, 4 s crossfade, band 100 Hz to 11 kHz | -25 / -4.6 dB | 19,002,081 | 288,644 |
+| `amb-frog-1.mp3` | `croak_01_0.mp3` ([Frog Croaks](https://opengameart.org/content/frog-croaks)) | EZduzziteh | 0.63 s | peak -3 dB | 13,246 | 5,686 |
+| `amb-frog-2.mp3` | `croak_02.mp3` (same page) | EZduzziteh | 0.19 s | peak -3 dB | 3,547 | 2,133 |
+| `amb-frog-3.mp3` | `croak_03.mp3` (same page) | EZduzziteh | 0.78 s | peak -3 dB | 16,532 | 6,731 |
+| `amb-frog-4.mp3` | `croak_04.mp3` (same page) | EZduzziteh | 0.37 s | peak -3 dB | 8,083 | 3,596 |
+| `amb-crow-1.mp3` | `crow_0.ogg` ([Crow](https://opengameart.org/content/crow)) | fvcalderan | 0.58 s | peak -3 dB | 9,910 | 5,268 |
+
+505,570 bytes in all. The one-shots were high-passed at 120 Hz, raised to a -3 dB peak, then trimmed to the croak
+or call (10 ms windows over -40 dB) with a 5 ms fade-in and a 30 ms fade-out. The frog recordings were very quiet
+(-50 dB), so their hiss came up with them; at the ambience level it sits around -70 dB.
+
+**Loop seams:** both beds have the crossfade baked into the file, so the end runs into the start. The jump at the
+seam is smaller than an ordinary step in the sound (cicada 0.023 against a 99th-percentile step of 0.079; rain 0.031
+against 0.061). Like the music, the game loops on the exact length from the first real sample.
+
+**Scenes** (`AMB_SCENES` in `assets/app.js`), picked from the phone's clock and month when the room opens:
+
+| Scene | When | Bed | Calls |
+|---|---|---|---|
+| `day` | 6:00 to 18:00 | cicadas | a crow, once or twice, every 35 to 80 s |
+| `night` | 18:00 to 6:00 | cicadas at 70% | frogs, 1 to 4 croaks, every 7 to 20 s |
+| `rain` | June to September, by day | rain | none |
+| `rain-night` | June to September, at night | rain | frogs, 2 to 5 croaks, every 6 to 16 s |
+
+Each call picks a random take, a ±5% pitch, a random volume and a random place left to right, so it never repeats
+the same way.
+
+**How it plays:** in the room from the lobby to the result card, at level 0.22, and at half that while game music
+plays. It steps back with the music (tunes, voice call, minimised), stops with the app in the background, and
+follows the sound button's music step: "music off" turns the ambience off too. Only the current scene's files
+load. Tests: `tests/e2e/ambience_e2e.js` (18 checks); `window.KG_AMB_SCENE` picks a scene for a test.
+
 ## How the game plays them (`Sound` in `assets/app.js`)
 
 - **Loading:** the files load and decode after the player's first tap (browsers block audio before that).
