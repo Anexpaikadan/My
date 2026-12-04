@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/i18n.php';
 
-const ASSET_VERSION = '49';
+const ASSET_VERSION = '50';
 
 /** Shared page head. $og is optional Open Graph tags for WhatsApp previews. */
 const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
@@ -56,7 +56,8 @@ addEventListener('pagereveal', function (e) {
 }
 
 /**
- * Inline SVG icon from lib/icons_data.php (built by tools/build_icons.py from Iconify: game-icons.net CC BY 3.0, Tabler MIT).
+ * Inline SVG icon from lib/icons_data.php (KAITHI's own icons, drawn by tools/draw_icons.py). The svg carries
+ * class ico-<name>, which style.css uses to animate its parts.
  * Decorative by default (aria-hidden); pass $label for an icon that stands alone.
  */
 function icon(string $name, string $class = '', ?string $label = null): string
@@ -68,7 +69,7 @@ function icon(string $name, string $class = '', ?string $label = null): string
     }
     [$vb, $body] = $icons[$name];
     $a11y = $label === null ? 'aria-hidden="true"' : 'role="img" aria-label="' . h($label) . '"';
-    return '<svg class="ico' . ($class !== '' ? ' ' . h($class) : '') . '" viewBox="' . $vb . '" ' . $a11y . ' focusable="false">' . $body . '</svg>';
+    return '<svg class="ico ico-' . h($name) . ($class !== '' ? ' ' . h($class) : '') . '" viewBox="' . $vb . '" ' . $a11y . ' focusable="false">' . $body . '</svg>';
 }
 
 function lang_button(string $extraClass = ''): string
@@ -84,14 +85,8 @@ function lang_button(string $extraClass = ''): string
 /** Small inline icons for the tab bar (drawn here, no icon font). */
 function tab_icon(string $name): string
 {
-    $paths = [
-        'play'   => '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>',
-        'online' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
-        'alerts' => '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
-        'app'    => '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
-    ];
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-        . $paths[$name] . '</svg>';
+    // the tab bar uses the same own icons as the rest of the app
+    return icon(['play' => 'play', 'online' => 'world', 'alerts' => 'bell', 'app' => 'phone'][$name], 'tab-ico');
 }
 
 /** Game-style bottom tab bar for the menu pages (not shown inside a game). */

@@ -1463,3 +1463,101 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   .turn-ico { animation: turn-hint 2.2s var(--ease) infinite; }
 }
 @keyframes turn-hint { 0%, 30% { rotate: 90deg; } 60%, 100% { rotate: 0deg; } }
+
+/* ---------------------------------------------------------------- own icons: every icon has its own motion
+   tools/draw_icons.py wraps an icon's moving parts in g.ia / g.ib / g.ic. An icon plays once when app.js adds
+   .is-anim (a tap or click on its button, a mouse moving onto it, or the home tiles taking turns). Only transform
+   and opacity move; with reduced motion nothing does. */
+.ico g { transform-box: fill-box; transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .ico.is-anim :is(.ia, .ib, .ic) { animation-duration: .6s; animation-timing-function: var(--ease); animation-fill-mode: both; }
+
+  @keyframes ik-pop    { 0%, 100% { transform: none; } 35% { transform: scale(1.2); } 65% { transform: scale(.94); } }
+  @keyframes ik-hop    { 0%, 100% { transform: none; } 15% { transform: scale(1.08, .9); } 45% { transform: translateY(-22%) scale(.95, 1.06); } 75% { transform: scale(1.06, .94); } }
+  @keyframes ik-wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-12deg); } 45% { transform: rotate(10deg); } 70% { transform: rotate(-5deg); } }
+  @keyframes ik-swing  { 0%, 100% { transform: none; } 30% { transform: rotate(var(--r, -16deg)); } 65% { transform: rotate(calc(var(--r, -16deg) * -.4)); } }
+  @keyframes ik-spin   { 0% { transform: none; } 100% { transform: rotate(360deg); } }
+  @keyframes ik-roll   { 0% { transform: none; } 50% { transform: translateY(-14%) rotate(var(--r, -200deg)); } 100% { transform: rotate(calc(var(--r, -200deg) * 1.8)); } }
+  @keyframes ik-nudge  { 0%, 100% { transform: none; } 40% { transform: translate(var(--dx, 18%), var(--dy, 0)); } 70% { transform: translate(calc(var(--dx, 18%) * -.2), calc(var(--dy, 0%) * -.2)); } }
+  @keyframes ik-blink  { 0%, 100% { opacity: 1; } 30% { opacity: .15; } 60% { opacity: 1; } 80% { opacity: .5; } }
+  @keyframes ik-flip   { 0%, 100% { transform: none; } 50% { transform: scaleX(-1); } }
+  @keyframes ik-squash { 0%, 100% { transform: none; } 50% { transform: scaleX(.25); } }
+  @keyframes ik-unroll { 0% { transform: scaleY(.15); opacity: .4; } 70% { transform: scaleY(1.06); opacity: 1; } 100% { transform: none; } }
+  @keyframes ik-fly    { 0% { transform: none; opacity: 1; } 45% { transform: translate(60%, -60%) scale(.6); opacity: 0; }
+                         46% { transform: translate(-60%, 60%) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+  /* the five games */
+  .ico-game-kallan_police.is-anim .ia { animation-name: ik-swing; --r: -14deg; transform-origin: 70% 20%; }
+  .ico-game-kallan_police.is-anim .ib { animation-name: ik-swing; --r: 14deg; transform-origin: 30% 20%; }
+  .ico-game-kallan_police.is-anim .ic { animation-name: ik-hop; }
+  .ico-game-rummy.is-anim .ia { animation-name: ik-swing; --r: -16deg; transform-origin: 50% 100%; }
+  .ico-game-rummy.is-anim .ib { animation-name: ik-swing; --r: -7deg; transform-origin: 50% 100%; }
+  .ico-game-rummy.is-anim .ic { animation-name: ik-swing; --r: 12deg; transform-origin: 50% 100%; }
+  .ico-game-kazhutha.is-anim .ia { animation-name: ik-swing; --r: -22deg; transform-origin: 70% 95%; }
+  .ico-game-kazhutha.is-anim .ib { animation-name: ik-swing; --r: 22deg; transform-origin: 30% 95%; }
+  .ico-game-kazhutha.is-anim .ic { animation-name: ik-nudge; --dx: 0; --dy: 5%; }
+  .ico-game-thaayam.is-anim .ia { animation-name: ik-roll; --r: -180deg; animation-duration: .7s; }
+  .ico-game-thaayam.is-anim .ib { animation-name: ik-roll; --r: 200deg; animation-duration: .7s; animation-delay: .06s; }
+  :is(.ico-game-ludo, .ico-pawn, .ico-role-raja, .ico-trophy, .ico-info, .ico-home).is-anim .ia { animation-name: ik-hop; }
+
+  /* Kallan-Police chits */
+  .ico-role-raja.is-anim .ib { animation-name: ik-blink; animation-delay: .15s; }
+  .ico-role-manthri.is-anim .ia { animation-name: ik-unroll; }
+  .ico-role-manthri.is-anim .ib { animation-name: ik-nudge; --dx: 0; --dy: 60%; }
+  .ico-role-manthri.is-anim .ic { animation-name: ik-nudge; --dx: 0; --dy: -60%; }
+  .ico-role-police.is-anim .ia { animation-name: ik-flip; }
+  .ico-role-kallan.is-anim .ia { animation-name: ik-nudge; --dx: 9%; }
+  .ico-role-kallan.is-anim .ib { animation-name: ik-wiggle; transform-origin: 50% 100%; }
+
+  /* boards */
+  :is(.ico-star, .ico-plus).is-anim .ia { animation-name: ik-spin; animation-duration: .5s; }
+  :is(.ico-shape-0, .ico-shape-1, .ico-shape-2, .ico-shape-3, .ico-check, .ico-chat, .ico-close).is-anim .ia { animation-name: ik-pop; }
+  .ico-dice.is-anim .ia { animation-name: ik-roll; --r: -180deg; animation-duration: .7s; }
+  .ico-lock.is-anim .ia { animation-name: ik-nudge; --dx: 0; --dy: -18%; }
+  .ico-lock.is-anim .ib { animation-name: ik-wiggle; }
+  .ico-unlock.is-anim .ia { animation-name: ik-swing; --r: 28deg; transform-origin: 15% 100%; }
+  .ico-medal.is-anim .ia { animation-name: ik-swing; --r: 18deg; transform-origin: 50% 0; }
+
+  /* voice and sound */
+  .ico-mic.is-anim .ia { animation-name: ik-pop; }
+  .ico-mic.is-anim .ib { animation-name: ik-nudge; --dx: 0; --dy: 6%; }
+  :is(.ico-mic-off, .ico-music-off, .ico-ear-off).is-anim .ia { animation-name: ik-pop; }
+  :is(.ico-mic-off, .ico-music-off, .ico-ear-off, .ico-volume-off).is-anim .ib,
+  .ico-volume-off.is-anim .ic { animation-name: ik-wiggle; }
+  .ico-volume-off.is-anim .ia { animation-name: ik-pop; }
+  .ico-volume.is-anim .ia { animation-name: ik-blink; }
+  .ico-volume.is-anim .ib { animation-name: ik-blink; animation-delay: .12s; }
+  .ico-volume.is-anim .ic { animation-name: ik-pop; }
+  .ico-music.is-anim .ia { animation-name: ik-hop; }
+  .ico-music.is-anim .ib { animation-name: ik-hop; animation-delay: .12s; }
+  .ico-headphones.is-anim :is(.ia, .ib) { animation-name: ik-pop; }
+  .ico-headphones.is-anim .ib { animation-delay: .1s; }
+  :is(.ico-hang-up, .ico-phone, .ico-whatsapp).is-anim .ia { animation-name: ik-wiggle; }
+  .ico-phone-turn.is-anim .ia { animation-name: ik-swing; --r: -90deg; animation-duration: .8s; }
+  .ico-phone-turn.is-anim .ib { animation-name: ik-blink; }
+
+  /* window controls and navigation */
+  .ico-minimize.is-anim .ia { animation-name: ik-nudge; --dx: 14%; --dy: 14%; }
+  .ico-minimize.is-anim .ib { animation-name: ik-nudge; --dx: -14%; --dy: 14%; }
+  .ico-minimize.is-anim .ic { animation-name: ik-nudge; --dx: 0; --dy: -10%; }
+  .ico-maximize.is-anim .ia { animation-name: ik-nudge; --dx: -14%; --dy: -14%; }
+  .ico-maximize.is-anim .ib { animation-name: ik-nudge; --dx: 14%; --dy: -14%; }
+  .ico-maximize.is-anim .ic { animation-name: ik-nudge; --dx: 0; --dy: 10%; }
+  .ico-close.is-anim .ia { animation-name: ik-spin; animation-duration: .45s; }
+  :is(.ico-leave, .ico-logout, .ico-play).is-anim .ia { animation-name: ik-nudge; }
+  .ico-world.is-anim .ib { animation-name: ik-squash; }
+  .ico-world.is-anim .ia { animation-name: ik-wiggle; }
+  .ico-users.is-anim .ia { animation-name: ik-pop; }
+  .ico-users.is-anim .ib { animation-name: ik-hop; animation-delay: .1s; }
+  .ico-share.is-anim .ia { animation-name: ik-pop; }
+  .ico-share.is-anim .ib { animation-name: ik-blink; }
+  .ico-copy.is-anim .ib { animation-name: ik-nudge; --dx: -20%; --dy: 20%; }
+  .ico-copy.is-anim .ia { animation-name: ik-pop; }
+  .ico-send.is-anim .ia { animation-name: ik-fly; animation-duration: .7s; }
+  .ico-clock.is-anim .ia { animation-name: ik-spin; transform-origin: 50% 100%; animation-duration: .8s; }
+  .ico-clock.is-anim .ib { animation-name: ik-swing; --r: 40deg; transform-origin: 0 50%; }
+  :is(.ico-download, .ico-android).is-anim .ia { animation-name: ik-nudge; --dx: 0; --dy: 22%; }
+  .ico-android.is-anim .ib { animation-name: ik-wiggle; }
+  .ico-bell.is-anim .ia { animation-name: ik-swing; --r: 18deg; transform-origin: 50% 0; animation-duration: .7s; }
+  .ico-bell.is-anim .ib { animation-name: ik-swing; --r: -26deg; transform-origin: 50% -200%; animation-duration: .7s; }
+}

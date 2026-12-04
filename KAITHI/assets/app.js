@@ -22,13 +22,13 @@
     return n;
   }
 
-  /** Inline SVG icon from assets/icons.js (tools/build_icons.py). Decorative unless a label is given. */
+  /** Inline SVG icon from assets/icons.js (tools/draw_icons.py). Decorative unless a label is given. */
   const ICONS = window.KG_ICONS || {};
   const svgTpl = document.createElement('template');
   function icon(name, cls = '', label = null) {
     const d = ICONS[name];
     if (!d) return document.createTextNode('');
-    svgTpl.innerHTML = `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="${d[0]}" focusable="false">${d[1]}</svg>`;
+    svgTpl.innerHTML = `<svg class="ico ico-${name}${cls ? ' ' + cls : ''}" viewBox="${d[0]}" focusable="false">${d[1]}</svg>`;
     const n = svgTpl.content.firstChild;
     if (label) { n.setAttribute('role', 'img'); n.setAttribute('aria-label', label); } else n.setAttribute('aria-hidden', 'true');
     return n;
@@ -2934,6 +2934,35 @@
     Object.assign(RENDER, { kallan_police: renderKP, rummy: renderRummy, kazhutha: renderKazhutha, thaayam: renderThaayam, ludo: renderLudo });
     setMin(minimized, true);
     poll();
+  }
+
+  // ------------------------------------------------------------ icon motion
+  // Every own icon has its own short move (style.css, "own icons"). It plays once when its button is pressed, when a
+  // mouse moves onto it, and on the home page the game tiles take turns so the screen feels alive.
+  const playIcons = (host) => {
+    host.querySelectorAll('svg.ico').forEach((s) => {
+      s.classList.remove('is-anim');
+      void s.getBoundingClientRect();
+      s.classList.add('is-anim');
+      clearTimeout(s._icoT);
+      s._icoT = setTimeout(() => s.classList.remove('is-anim'), 1000);
+    });
+  };
+  const icoHost = (t) => t instanceof Element && t.closest('a, button, summary, label, [role=button], .game-tile');
+  document.addEventListener('pointerdown', (e) => { const h = icoHost(e.target); if (h) playIcons(h); }, { passive: true });
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const h = icoHost(e.target);
+    if (h && !h.contains(e.relatedTarget)) playIcons(h);
+  }, { passive: true });
+  if (document.body.dataset.page === 'home') {
+    const calmIco = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let turn = 0;
+    setInterval(() => {
+      if (document.hidden || calmIco.matches) return;
+      const tiles = [...document.querySelectorAll('.gt-icon')].filter((t) => t.offsetParent);
+      if (tiles.length) playIcons(tiles[turn++ % tiles.length]);
+    }, 2200);
   }
 
   // ------------------------------------------------------------ boot

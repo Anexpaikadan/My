@@ -424,3 +424,11 @@ Checked the board animations, their sounds and the music against the game-detail
 - Overlapped hand cards get `padding-right: 13px` (not the row's last), so the suit or JKR centres in the visible strip (JKR showed as "JKI").
 - Home at max-height 600: tiles drop the description and min-height (all five on screen at 320x568). `.btn-lg` 1.05rem at max-width 340 (join page). `.emoji-row` gap 0 at max-width 340 (7 boxes of 44px, 2px apart, no sideways scroll).
 - Left: app.php (Get the app) scrolls 133 px at 320x568; it is a reading page. The game sheet's rules row scrolls under the fixed Play buttons, as designed.
+
+## v50: KAITHI's own icons, each with its own motion
+
+- New `tools/draw_icons.py` draws all 52 icons on a 64×64 grid (helpers `ell`, `rrect`, `star`, filled paths with evenodd cut-outs, round strokes) and writes `assets/icons.js` and `lib/icons_data.php`; `--sheet out.html` writes a contact sheet. `tools/build_icons.py` (Iconify game-icons CC BY 3.0 + Tabler MIT) is removed, and the credit line now says the icons are drawn for KAITHI.
+- Moving parts are wrapped in `g.ia` / `g.ib` / `g.ic`. `icon()` in app.js and layout.php outputs `svg.ico.ico-<name>`; `tab_icon()` uses the own icons (play, world, bell, phone).
+- style.css "own icons" section: `.ico g { transform-box: fill-box }`, 12 shared keyframes (pop, hop, wiggle, swing, spin, roll, nudge, blink, flip, squash, unroll, fly) tuned per icon with `--r`, `--dx`, `--dy` and transform-origin; all inside `prefers-reduced-motion: no-preference`, transform and opacity only, 0.45 to 0.8 s.
+- app.js: pointerdown (and mouse pointerover) on the nearest button, link, label, summary or game tile replays `.is-anim` on its icons; on home the game tiles take turns every 2.2 s, skipped while the page is hidden.
+- Checked in headless Chromium: 113 animations run on a strip of all 52 icons, frames at 0, 180 and 330 ms show every part moving without breaking apart; no console errors.

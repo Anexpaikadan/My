@@ -3,6 +3,29 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## KAITHI's own icons, each with its own move (version 50)
+
+Every icon in the app is now KAITHI's own drawing, made for these games: 52 icons in one chunky, two-tone style
+with cut-out details, in place of the borrowed icon packs (so the credit line on the Get-the-app page now just says
+the icons are drawn for KAITHI).
+
+- **The five games:** handcuffs with a chain (Kallan-Police), a fan of three cards with a heart (Rummy), a donkey
+  with tall ears (Kazhutha), two dice (Thaayam), a pawn (Ludo).
+- **Kallan-Police chits:** a crown with gems (Raja), a scroll (Manthri), a badge with a star (Police), a masked
+  thief in a cap (Kallan).
+- **Everything else:** dice, star, the four Ludo shapes, lock, trophy, medal, mic, speaker, music, headphones, hang
+  up, phone, turn the phone, minimize, maximize, close, home, leave, play, world, chat, players, WhatsApp, share,
+  copy, send, check, info, clock, download, bell.
+- **Each icon moves in its own way** when you press its button (or move a mouse onto it): the cuffs swing and the
+  chain hops, the cards fan out, the donkey's ears flop, the dice roll, the crown hops and its gems twinkle, the
+  scroll unrolls, the badge flips, the thief's mask slides, the lock's shackle jumps, the bell rings, the clock's hand
+  goes round, send flies off and back, download drops, minimize pulls its corners in, and so on. Every "off" icon
+  (mic, music, sound, ear) pops its slash and shakes.
+- **The home tiles take turns** doing their move every 2 seconds, one at a time, so the menu feels alive without
+  getting busy.
+- With "reduce motion" switched on in the phone's settings, nothing moves. Only position, size and fading are
+  animated, so phones keep a smooth frame rate.
+
 ## The smallest phones too: 320×568 (version 49)
 
 Every game now plays on a 320×568 phone (the smallest still in use, like the first iPhone SE) without scrolling to
