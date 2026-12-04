@@ -198,18 +198,18 @@ scenes['endcard'] = (17.2, 2.8, scene('endcard', 2.8, """
 
 # ---------------------------------------------------------------- sound (absolute seconds)
 SFX = [  # (id, file, start, volume)
-    ('s-msg1', 'msg-in', 0.04, 0.8), ('s-msg2', 'msg-out', 0.52, 0.8), ('s-btn', 'good', 0.98, 0.5),
-    ('s-tap1', 'tap-1', 1.5, 1.0), ('s-zoom', 'whoosh-1', 1.6, 0.8),
-    ('s-join1', 'msg-in', 3.0, 0.7), ('s-join2', 'msg-in', 4.08, 0.7),
+    ('s-msg1', 'msg-in', 0.04, 1.0), ('s-msg2', 'msg-out', 0.52, 1.0), ('s-btn', 'good', 0.98, 0.5),
+    ('s-tap1', 'tap-1', 1.5, 0.45), ('s-zoom', 'whoosh-1', 1.6, 0.8),
+    ('s-join1', 'msg-in', 3.0, 1.0), ('s-join2', 'msg-in', 4.08, 1.0),
     ('s-start', 'start', 4.4, 0.8), ('s-board', 'board-1', 4.45, 0.7),
-    ('s-dice', 'dice-shake-1', 5.6, 0.9), ('s-land', 'die-land-1', 6.0, 0.9), ('s-tap2', 'tap-1', 6.4, 0.9),
-    ('s-step1', 'pawn-step-1', 6.86, 0.9), ('s-step2', 'pawn-step-2', 6.97, 0.9), ('s-step3', 'pawn-step-3', 7.08, 0.9),
+    ('s-dice', 'dice-shake-1', 5.6, 0.9), ('s-land', 'die-land-1', 6.0, 1.0), ('s-tap2', 'tap-1', 6.4, 1.0),
+    ('s-step1', 'pawn-step-1', 6.86, 1.0), ('s-step2', 'pawn-step-2', 6.97, 1.0), ('s-step3', 'pawn-step-3', 7.08, 1.0),
     ('s-whip1', 'whoosh-2', 7.72, 0.8),
-    ] + [(f's-flick{i}', f'flick-{i % 3 + 1}', round(8.2 + i * 0.1, 2), 0.7) for i in range(8)] + [
-    ('s-fan', 'fan', 9.5, 0.8), ('s-whip2', 'whoosh-1', 10.12, 0.8),
-    ('s-tap4', 'tap-1', 10.96, 0.9), ('s-stamp', 'stamp-1', 11.16, 1.0), ('s-cuffs', 'cuffs', 11.45, 0.9),
+    ] + [(f's-flick{i}', f'flick-{i % 3 + 1}', round(8.2 + i * 0.1, 2), 0.8) for i in range(8)] + [
+    ('s-fan', 'fan', 9.5, 1.0), ('s-whip2', 'whoosh-1', 10.12, 0.8),
+    ('s-tap4', 'tap-1', 10.96, 1.0), ('s-stamp', 'stamp-1', 11.16, 1.0), ('s-cuffs', 'cuffs', 11.45, 1.0),
     ('s-win', 'win', 13.0, 0.9),
-    ('s-tick1', 'tick', 15.6, 0.7), ('s-tick2', 'tick', 16.0, 0.7), ('s-tick3', 'tick', 16.4, 0.7),
+    ('s-tick1', 'tick', 15.6, 0.6), ('s-tick2', 'tick', 16.0, 0.6), ('s-tick3', 'tick', 16.4, 0.6),
     ('s-mark', 'stamp-1', 17.51, 1.0)]
 def dur(f):      # the decoded length (an MP3's container length counts its padding)
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(REEL, 'assets/audio', f + '.mp3'), '-ac', '1', '-ar', '44100', '-f', 's16le', '-'], capture_output=True).stdout
@@ -227,6 +227,16 @@ hosts = '\n'.join(f'      <div id="{sid}" data-composition-id="{sid}" data-compo
                   for sid, (st, d, _) in scenes.items())
 for sid, (_, _, html) in scenes.items():
     open(os.path.join(REEL, 'compositions', sid + '.html'), 'w').write(html)
+# Dip the music about 5 dB under the busy moments, so the quieter effects stay on top of it: the Ludo dice
+# and hop, the Rummy deal and the three ticks (absolute seconds; the lane counts from the music's start at 1.6).
+DUCKS = [(5.5, 7.25), (8.12, 9.05), (15.5, 16.6)]
+def duck_lane(start=1.6, low=0.55, ramp=0.08):
+    pts = [{'t': 0, 'v': 1}]
+    for a, b in DUCKS:
+        pts += [{'t': round(a - start - ramp, 3), 'v': 1}, {'t': round(a - start, 3), 'v': low},
+                {'t': round(b - start, 3), 'v': low}, {'t': round(b - start + ramp, 3), 'v': 1}]
+    return json.dumps({'version': 1, 'lanes': [{'target': 'volume', 'points': pts}]}, separators=(',', ':'))
+DUCK = duck_lane()
 index = f"""<!doctype html>
 <html lang="en">
   <head>
@@ -242,7 +252,7 @@ index = f"""<!doctype html>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1080" data-height="1920">
 {hosts}
-      <audio id="music" class="clip" src="assets/audio/bgm-dice.mp3" data-start="1.6" data-duration="18.4" data-volume="0.5" data-fade-in="0.15" data-fade-out="1.2" data-track-index="9"></audio>
+      <audio id="music" class="clip" src="assets/audio/bgm-dice.mp3" data-start="1.6" data-duration="18.4" data-volume="0.7" data-automation='{DUCK}' data-fade-in="0.15" data-fade-out="1.2" data-track-index="9"></audio>
 {chr(10).join(audio)}
     </div>
     <script>

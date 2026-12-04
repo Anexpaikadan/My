@@ -1,6 +1,6 @@
 # KAITHI Reel: review notes
 
-**Output:** `renders/kaithi-reel.mp4`. Not in git (it is ignored); `npm run render` rebuilds it.
+**Output:** `renders/kaithi-reel-final.mp4`. Not in git (it is ignored); `npm run render:final` rebuilds it.
 - Video: 1080x1920, 30 fps, H.264, 20.0 s, 4.6 MB.
 - Audio: AAC, 48 kHz stereo.
 
@@ -30,13 +30,23 @@ timed to the recorded moments (`assets/rec/marks.json`).
   panel, which is on purpose.
 - Frames were looked at for every scene, in the snapshots and in the final render.
 - Sound was measured, not heard:
-  - integrated loudness -17.3 LUFS;
-  - true peak -1.1 dBFS;
-  - the only gap is 0.1 to 0.5 s, between the first two chat sounds.
+  - integrated loudness -14.0 LUFS (the Reels and Shorts level);
+  - true peak -2.0 dBFS;
+  - loudness range 5.4 LU.
+
+## How the sound reaches -14 LUFS
+1. `tools/fx_level.py` makes the Reel's own copies of the game's effects. It raises each one so its loudest
+   50 ms sits at about -14 dB RMS. It never lowers a sound, and the game's own files are not changed.
+2. The music plays at 0.7. A volume lane dips it about 5 dB under the busy moments: the Ludo dice and hop, the
+   Rummy deal, and the three ticks.
+3. `tools/loudness.sh` adds 4.4 dB of gain and a fast limiter. The limiter takes about 3 dB off the hits.
+
+Before step 1, most taps, pawn steps, card flicks and ticks were 4-9 dB under the music. After it, the
+measurement shows them at or above it.
 
 ## Weakest points
-- **Loudness:** Reels and Shorts normalise to about -14 LUFS, so this plays a little quiet next to other clips.
-  To fix it, raise the music volume in `tools/build.py` or add a loudness pass on export.
+- **Mix not heard:** the balance between effects and music was set by measurement. The limiter works hardest on
+  the first tick (about 5 dB). Listen on a phone speaker before posting.
 - **Ludo shot:** the app's own "Your turn!" banner crosses the board during the hop.
 - **Kallan-Police push-in:** it shows a cut-off line of text ("…is worth 100 points") at the top.
 - **Not tested on a real phone feed:** text sizes were checked at 360 px wide, but the video has not been watched

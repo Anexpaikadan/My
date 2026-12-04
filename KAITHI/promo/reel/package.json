@@ -6,6 +6,7 @@
     "dev": "npx --yes hyperframes@0.10.11 preview",
     "check": "npx --yes hyperframes@0.10.11 check",
     "render": "npx --yes hyperframes@0.10.11 render",
-    "share": "npx --yes hyperframes@0.10.11 share"
+    "share": "npx --yes hyperframes@0.10.11 share",
+    "render:final": "npx --yes hyperframes@0.10.11 render -o renders/kaithi-reel.mp4 && sh tools/loudness.sh renders/kaithi-reel.mp4 renders/kaithi-reel-final.mp4"
   }
 }
