@@ -154,9 +154,10 @@ check(qs[0].act(qcode, "chat", body="hello strangers").get("error") == "quick_on
 check(qs[0].act(qcode, "chat", body="qc.gl").get("ok"), "quick phrase allowed")
 msgs = qs[1].call("poll", code=qcode, since=0, v=0)["messages"]
 check(any(m["kind"] == "emoji" and m["body"] == "qc.gl" for m in msgs), "quick phrase stored as a phrase key")
-sql(f"UPDATE rooms SET updated_at = UTC_TIMESTAMP(3) - INTERVAL 31 SECOND WHERE code='{qcode}'")
+sql(f"UPDATE rooms SET created_at = created_at - INTERVAL 21 SECOND WHERE code='{qcode}'")   # the 20 s search is over
 v = qs[1].view(qcode)
 check(v["room"]["status"] == "playing", "table started by itself after the wait")
+check(len(v["players"]) == 5 and sum(1 for x in v["players"] if x.get("bot")) == 2, "2 computer players took the empty seats")
 rq = qs[0].call("quick_match", {"game": "rummy"})
 check(rq.get("joined") in ("new", "table") and rq.get("code") != qcode, "other games have their own tables")
 
