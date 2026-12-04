@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
 const AWAY_SECONDS = 30;
-const PUBLIC_AUTOSTART_SECONDS = 30;   // open tables start this long after the last join, once enough are in
 const GAMES = ['kallan_police', 'rummy', 'kazhutha', 'thaayam', 'ludo'];
 
 /**
@@ -51,8 +50,12 @@ function game_settings(string $game): array
 /** Seconds for this seat's turn. Players who left get a quick auto-move so the table keeps going. */
 function turn_secs(array $room, int $seat): int
 {
-    $left = q("SELECT status = 'left' FROM room_players WHERE room_id = ? AND seat = ?", [$room['id'], $seat])->fetchColumn();
-    return (int)$left === 1 ? 3 : (int)(room_settings($room)['turn_seconds'] ?? 30);
+    $row = q("SELECT rp.status = 'left' AS gone, p.is_bot FROM room_players rp JOIN players p ON p.id = rp.player_id
+              WHERE rp.room_id = ? AND rp.seat = ?", [$room['id'], $seat])->fetch();
+    if ($row && (int)$row['is_bot'] === 1) {
+        return BOT_THINK_SECONDS;
+    }
+    return $row && (int)$row['gone'] === 1 ? 3 : (int)(room_settings($room)['turn_seconds'] ?? 30);
 }
 
 function new_room_code(): string
@@ -199,23 +202,21 @@ function quick_match(array $p, string $game): array
     });
 }
 
-/** Open tables start on their own once enough players are in and nobody has joined for a while. */
+/**
+ * Open tables look for real players for BOT_WAIT_SECONDS (counted from when the table opened, or from the
+ * rematch); then computer players take the empty seats and the game starts.
+ */
 function public_autostart(array $room): bool
 {
-    if ($room['status'] !== 'waiting' || !(int)$room['is_public']) {
+    if ($room['status'] !== 'waiting' || !(int)$room['is_public'] || public_autostart_ms($room) > 0) {
         return false;
     }
-    $meta = game_meta($room['game']);
-    $ready = q('SELECT updated_at < NOW(3) - INTERVAL ' . PUBLIC_AUTOSTART_SECONDS . ' SECOND FROM rooms WHERE id = ?',
-        [$room['id']])->fetchColumn();
-    if (!(int)$ready || seated_count((int)$room['id']) < $meta['min']) {
-        return false;
-    }
-    return tx(function () use ($room, $meta) {
+    return tx(function () use ($room) {
         $r = lock_room($room['code']);
-        if ($r['status'] !== 'waiting' || seated_count((int)$r['id']) < $meta['min']) {
+        if ($r['status'] !== 'waiting' || public_autostart_ms($r) > 0 || humans_seated((int)$r['id']) === 0) {
             return false;
         }
+        bot_fill($r);
         start_game((int)$r['id']);
         bump_version((int)$r['id']);
         return true;
@@ -326,7 +327,7 @@ function room_leave(array $p, string $code): array
             sys_msg($roomId, 'sys.left', ['name' => $p['nickname']]);
             if ((int)$r['host_player_id'] === (int)$p['id']) {
                 $next = q('SELECT rp.player_id, pl.nickname FROM room_players rp JOIN players pl ON pl.id = rp.player_id
-                           WHERE rp.room_id = ? ORDER BY rp.seat LIMIT 1', [$roomId])->fetch();
+                           WHERE rp.room_id = ? AND pl.is_bot = 0 ORDER BY rp.seat LIMIT 1', [$roomId])->fetch();
                 if ($next) {
                     q('UPDATE rooms SET host_player_id = ? WHERE id = ?', [$next['player_id'], $roomId]);
                     sys_msg($roomId, 'sys.new_host', ['name' => $next['nickname']]);
@@ -340,7 +341,7 @@ function room_leave(array $p, string $code): array
             if ($r['status'] === 'playing' && $r['game'] === 'rummy') {
                 rm_on_leave($r, (int)$rp['seat']);
             }
-            if (seated_count($roomId) === 0) {
+            if (humans_seated($roomId) === 0) { // only computer players left: close the table
                 q("UPDATE rooms SET status = 'abandoned' WHERE id = ?", [$roomId]);
             }
         }
@@ -364,7 +365,7 @@ function rematch(array $p, string $code): array
         q('DELETE FROM rounds WHERE room_id = ?', [$roomId]); // cascades to chits and guesses
         q("DELETE FROM room_players WHERE room_id = ? AND status = 'left'", [$roomId]);
         q("UPDATE room_players SET score = 0, status = 'active' WHERE room_id = ?", [$roomId]);
-        q("UPDATE rooms SET status = 'waiting', current_round = 0 WHERE id = ?", [$roomId]);
+        q("UPDATE rooms SET status = 'waiting', current_round = 0, search_from = NOW(3) WHERE id = ?", [$roomId]);
         sys_msg($roomId, 'sys.rematch', ['name' => $p['nickname']]);
         if (seated_count($roomId) >= (int)$r['max_players']) {
             start_game($roomId);
@@ -454,6 +455,7 @@ function finish_game(int $roomId): void
         $winners = array_column(array_filter($rows, fn($x) => (int)$x['score'] === $top), 'nickname');
         sys_msg($roomId, 'sys.game_over', ['names' => implode(' & ', $winners), 'score' => $top]);
     }
+    bot_goodbye($roomId);
 }
 
 // ---------------------------------------------------------------- poll
@@ -489,7 +491,7 @@ function poll(array $p, string $code, int $since, int $clientVersion): array
         'at'   => str_replace(' ', 'T', (string)$m['created_at']) . 'Z',
     ], $msgs);
 
-    $presence = q('SELECT rp.seat, (p.last_seen_at < NOW(3) - INTERVAL ' . AWAY_SECONDS . ' SECOND) AS away
+    $presence = q('SELECT rp.seat, (p.is_bot = 0 AND p.last_seen_at < NOW(3) - INTERVAL ' . AWAY_SECONDS . ' SECOND) AS away
                    FROM room_players rp JOIN players p ON p.id = rp.player_id WHERE rp.room_id = ?', [$roomId])->fetchAll();
 
     $out = [

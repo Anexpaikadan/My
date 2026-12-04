@@ -10,6 +10,7 @@ CREATE TABLE players (
   id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   token_hash    CHAR(64)     NOT NULL,              -- sha256 of the cookie token
   nickname      VARCHAR(24)  NOT NULL,
+  is_bot        TINYINT(1)   NOT NULL DEFAULT 0,      -- computer player on an open table
   created_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   last_seen_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -30,6 +31,7 @@ CREATE TABLE rooms (
   current_round   TINYINT UNSIGNED NOT NULL DEFAULT 0,
   version         INT UNSIGNED NOT NULL DEFAULT 1,  -- bumped on every state change; polling compares it
   created_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  search_from     DATETIME(3)  NULL,                -- open tables: a rematch restarts the 20-second search
   updated_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   UNIQUE KEY uq_rooms_code (code),
   KEY ix_rooms_host (host_player_id),

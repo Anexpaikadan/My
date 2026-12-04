@@ -7,6 +7,7 @@ require __DIR__ . '/db.php';
 require __DIR__ . '/ratelimit.php';
 require __DIR__ . '/auth.php';
 require __DIR__ . '/room.php';
+require __DIR__ . '/bots.php';
 require __DIR__ . '/kp.php';
 require __DIR__ . '/rummy_rules.php';
 require __DIR__ . '/rummy.php';

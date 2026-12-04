@@ -1666,3 +1666,24 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
 @media (min-width: 560px) { .game-tile:last-child:nth-child(odd) { column-gap: normal; } }
 /* on the gold Raja chit the crown is darker gold with a light rim, so it stands out */
 .chit-raja .ico-role-raja { --i1: #8a5a12; --i2: #5e3c08; filter: drop-shadow(0 0 1.5px rgba(255, 246, 214, .9)); }
+
+/* ================================================================ app feel (v55): no web-page habits, every tap presses */
+/* No pull-to-refresh, no rubber band, no double-tap zoom, no text selection or long-press menus on the UI.
+   Typing fields and chat messages stay selectable. */
+html { touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable], .msg-body { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg, a { -webkit-user-drag: none; }
+a { -webkit-tap-highlight-color: transparent; }
+/* Everything you can tap sinks a little while your finger is on it (buttons already do). */
+.icon-btn, .vchip, .chit, .ld-sq.ld-can, .th-target, summary {
+  transition: transform var(--t-fast) var(--ease), filter var(--t-fast);
+}
+.icon-btn:active:not(:disabled), .vchip:active, summary:active { transform: scale(.92); filter: brightness(1.15); }
+button.opp:active, button.chit:active, .ld-sq.ld-can:active, .th-target:active { filter: brightness(1.2); }
+.bot-badge { background: var(--surface-2); color: var(--ink-2); }
+/* Open tables have no voice bar. Without it the stage slid up into the voice bar's "auto" row and shrank to its
+   padding (76px on a phone), cutting the board off. Keep the stage in its own row. */
+body[data-page="room"] .voice[hidden] + .stage { grid-row: 3; }
+@media (min-width: 900px) { body[data-page="room"] .voice[hidden] ~ .chat { grid-row: 3; } }
+body.game-min[data-page="room"] .voice[hidden] ~ .chat { grid-row: 3; }

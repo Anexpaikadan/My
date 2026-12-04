@@ -3,6 +3,24 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Play online with computer players, and an app that feels like an app (version 55)
+
+- **Play online never leaves you waiting.** Tap Play online and KAITHI looks for real players for 20 seconds (the
+  lobby counts down). Whoever came in that time plays together, and computer players take the empty seats: 3 real
+  players and 1 computer player, for example. Computer players have Kerala nicknames and a **Computer** tag. They take
+  about 2 seconds a turn, play real Rummy (they keep melds and make correct shows), and say "Good game" at the end.
+  When the last real player leaves, the table closes.
+- **The board was cut off on open tables.** Open tables have no voice bar, and the game area shrank to a thin strip
+  without it: the board was hidden on phones and the chat panel sat in the wrong place on laptops. Fixed, including
+  the minimised game.
+- **The screen stays on** while KAITHI is open, and comes back on after you switch apps and return. (Low battery mode
+  can still turn it off; that is the phone's choice.)
+- **Feels like an app, not a web page:** no pull-down-to-refresh or bouncing page, no double-tap zoom, no text
+  selection or long-press menus on buttons, cards and boards (typing fields and chat messages still allow them).
+  Round buttons, voice chips, chits and board squares now sink a little when pressed, like the big buttons, and
+  Android phones give a tiny buzz on every tap.
+- **Server update needed:** run `migrations/006_bots.sql` once in phpMyAdmin (adds the computer players).
+
 ## Every game played to the end, and fairer results (version 54)
 
 All five games were played start to finish by test players, again and again: 65 full matches with random moves,

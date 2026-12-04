@@ -50,6 +50,9 @@ function kp_start_round(int $roomId): void
         if ($role === 'police') {
             $police = $s['nickname'];
             q('UPDATE rounds SET turn_seat = ? WHERE id = ?', [$s['seat'], $roundId]);
+            if (seat_is_bot($roomId, (int)$s['seat'])) { // a computer Police thinks for a few seconds
+                q('UPDATE rounds SET turn_deadline = NOW(3) + INTERVAL ' . (BOT_THINK_SECONDS + 1) . ' SECOND WHERE id = ?', [$roundId]);
+            }
             notify_seat($room, (int)$s['seat'], 'turn', 'notif.turn_police');
         }
     }
@@ -148,7 +151,8 @@ function kp_tick(array $room): bool
         if ($round['phase'] === 'guess') {
             $hidden = q("SELECT rp.seat FROM kp_chits c JOIN room_players rp ON rp.room_id = ? AND rp.player_id = c.player_id
                          WHERE c.round_id = ? AND c.role IN ('manthri', 'kallan')", [$roomId, $round['id']])->fetchAll(PDO::FETCH_COLUMN);
-            kp_resolve($room, $round, (int)$hidden[random_int(0, count($hidden) - 1)], true);
+            kp_resolve($room, $round, (int)$hidden[random_int(0, count($hidden) - 1)],
+                !seat_is_bot($roomId, (int)$round['turn_seat']));
         } elseif ($round['phase'] === 'scored') {
             if ((int)$room['current_round'] < (int)$room['rounds_total']) {
                 kp_start_round($roomId);

@@ -1782,6 +1782,7 @@
       return el('span', { class: 'badges' },
         me && el('span', { class: 'badge badge-me', text: T('badge.you') }),
         p.is_host && el('span', { class: 'badge', text: T('badge.host') }),
+        p.bot && el('span', { class: 'badge bot-badge', text: T('badge.bot') }),
         p.left ? el('span', { class: 'badge badge-warn', text: T('badge.left') })
           : (S.away.includes(p.seat) && el('span', { class: 'badge badge-warn', text: T('badge.away') })));
     }
@@ -2174,9 +2175,7 @@
       const canStart = v.me.is_host && joined >= v.room.min_players && v.room.min_players < max;
       const pub = v.room.is_public;
       const hint = pub
-        ? (v.room.autostart_ms != null
-          ? el('p', { class: 'notice' }, TN('lobby.autostart', { t: timer() }))
-          : el('p', { class: 'muted', text: `${T('lobby.finding')} ${T('lobby.need_more', { n: v.room.min_players })}` }))
+        ? el('p', { class: 'notice' }, TN('lobby.searching', { t: timer() }))
         : el('p', { class: 'muted', text: v.room.min_players === max ? T('lobby.auto', { max }) : T('lobby.auto_or_host') });
       stage.append(el('section', { class: 'card stack' },
         el('p', { class: 'eyebrow', text: `${pub ? T('lobby.open_table') + ' · ' : ''}${T('game.' + v.room.game)} · ${roundsLabel(v.room)}` }),

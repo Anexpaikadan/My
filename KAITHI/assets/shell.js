@@ -52,9 +52,29 @@
   const snoozed = (k) => Date.now() - (Number(store.get(k)) || 0) < 3 * 864e5;   // asked in the last 3 days
   const ICON = 'assets/icons/icon-192.png';
 
-  // ---------------------------------------------------------------- feel: a tiny buzz on taps
+  // ---------------------------------------------------------------- feel: an app, not a web page
+  // Keep the screen on while KAITHI is open. Phones drop the lock whenever the app is hidden, so take it again on return.
+  const Awake = { lock: null };
+  async function keepAwake() {
+    if (!('wakeLock' in navigator) || document.hidden || Awake.lock) return;
+    try {
+      Awake.lock = await navigator.wakeLock.request('screen');
+      Awake.lock.addEventListener('release', () => { Awake.lock = null; });
+    } catch { /* low battery mode or not allowed yet: the next tap tries again */ }
+  }
+  keepAwake();
+  document.addEventListener('visibilitychange', keepAwake);
+  document.addEventListener('pointerdown', keepAwake, { passive: true });
+  window.KG_AWAKE = () => !!Awake.lock;                     // for tests
+  // No long-press menu, no dragging pictures or links out: only typing fields and chat keep them.
+  const textish = (t) => t.closest && t.closest('input, textarea, select, [contenteditable], .msg-body');
+  document.addEventListener('contextmenu', (e) => { if (!textish(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('img, a, svg')) e.preventDefault(); });
+  document.addEventListener('touchstart', () => {}, { passive: true }); // lets iPhones show the pressed look (:active)
+
+  // A tiny buzz on taps (Android).
   document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.btn, .tab, .choice, button.pc, .th-cell')) return;
+    if (!e.target.closest('.btn, .tab, .choice, button, .pc, .th-cell, .th-target, .ld-can, .game-bubble')) return;
     if (navigator.vibrate && store.get('kg_sound') !== 'off') { try { navigator.vibrate(8); } catch { /* ignore */ } }
   }, { passive: true });
 

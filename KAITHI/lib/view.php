@@ -12,7 +12,7 @@ function build_view(array $room, array $me): array
     $mySeat = (int)$me['seat'];
 
     $rows = q('SELECT rp.seat, rp.score, rp.status, rp.player_id, p.nickname,
-                      (p.last_seen_at < NOW(3) - INTERVAL ' . AWAY_SECONDS . ' SECOND) AS away
+                      p.is_bot, (p.is_bot = 0 AND p.last_seen_at < NOW(3) - INTERVAL ' . AWAY_SECONDS . ' SECOND) AS away
                FROM room_players rp JOIN players p ON p.id = rp.player_id
                WHERE rp.room_id = ? ORDER BY rp.seat', [$roomId])->fetchAll();
 
@@ -30,6 +30,7 @@ function build_view(array $room, array $me): array
             'away'    => (int)$row['away'] === 1,
             'left'    => $row['status'] === 'left',
             'is_host' => $isHost,
+            'bot'     => (int)$row['is_bot'] === 1,
         ];
     }
     $joined = count(array_filter($players, fn($x) => !$x['left']));
@@ -46,7 +47,7 @@ function build_view(array $room, array $me): array
             'current_round' => (int)$room['current_round'],
             'host_seat'     => $hostSeat,
             'is_public'     => (int)$room['is_public'] === 1,
-            'autostart_ms'  => public_autostart_ms($room, $joined, $meta['min']),
+            'autostart_ms'  => $room['status'] === 'waiting' && (int)$room['is_public'] ? public_autostart_ms($room) : null,
         ],
         'me'      => ['seat' => $mySeat, 'is_host' => $hostSeat === $mySeat],
         'players' => $players,
@@ -66,15 +67,11 @@ function build_view(array $room, array $me): array
     return $view;
 }
 
-/** Milliseconds until an open table starts by itself, or null if it is not counting down. */
-function public_autostart_ms(array $room, int $joined, int $min): ?int
+/** Milliseconds an open table still looks for real players before computer players fill it. */
+function public_autostart_ms(array $room): int
 {
-    if ($room['status'] !== 'waiting' || !(int)$room['is_public'] || $joined < $min) {
-        return null;
-    }
-    $ms = q('SELECT GREATEST(0, TIMESTAMPDIFF(MICROSECOND, NOW(3), updated_at + INTERVAL ' . PUBLIC_AUTOSTART_SECONDS
-        . ' SECOND)) DIV 1000 FROM rooms WHERE id = ?', [$room['id']])->fetchColumn();
-    return (int)$ms;
+    return (int)q('SELECT GREATEST(0, TIMESTAMPDIFF(MICROSECOND, NOW(3), COALESCE(search_from, created_at) + INTERVAL '
+        . BOT_WAIT_SECONDS . ' SECOND)) DIV 1000 FROM rooms WHERE id = ?', [$room['id']])->fetchColumn();
 }
 
 function kp_view(array $room, int $mySeat): ?array

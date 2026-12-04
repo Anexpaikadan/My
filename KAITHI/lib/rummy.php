@@ -84,7 +84,7 @@ function rm_start_deal(int $roomId): void
     ];
 
     q('UPDATE rooms SET current_round = ? WHERE id = ?', [$no, $roomId]);
-    $secs = (int)($settings['turn_seconds'] ?? 30);
+    $secs = turn_secs($room, $first);
     q("INSERT INTO rounds (room_id, round_no, phase, turn_seat, turn_deadline)
        VALUES (?, ?, 'turns', ?, NOW(3) + INTERVAL {$secs} SECOND)", [$roomId, $no, $first]);
     $roundId = (int)db()->lastInsertId();
@@ -109,7 +109,7 @@ function rm_next_turn(array $room, array $round, array &$state): void
     }
     $state['drawn'] = false;
     $state['last_drawn'] = null;
-    $secs = (int)(room_settings($room)['turn_seconds'] ?? 30);
+    $secs = turn_secs($room, (int)$next);
     q("UPDATE rounds SET turn_seat = ?, turn_deadline = NOW(3) + INTERVAL {$secs} SECOND WHERE id = ?", [$next, $round['id']]);
     rm_save((int)$round['id'], $state);
     notify_seat($room, (int)$next, 'turn', 'notif.turn');
@@ -372,6 +372,11 @@ function rm_tick(array $room): bool
             [$cut, $state] = rm_load((int)$round['id']);
             $seat = (int)$round['turn_seat'];
             $wild = rm_wild_rank($cut);
+            if (seat_is_bot($roomId, $seat)) {
+                rm_bot_turn($room, $round, $state, $seat, $wild);
+                bump_version($roomId);
+                return true;
+            }
             $state['misses'] = (array)$state['misses'];
             $misses = ($state['misses'][$seat] ?? 0) + 1;
             $state['misses'][$seat] = $misses;

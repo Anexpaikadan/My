@@ -237,6 +237,8 @@ function render(v) {
    NODE_PATH=$(npm root -g) node tests/e2e/uiaudit_e2e.js # every screen: tap size, contrast, names, overflow (KG_LANG=ml too)
    rm -rf /tmp/kg_rl; SEED=1 python3 tests/bots_play_test.py   # bots play every game to the end: no leaks, scores add up, rematch
    NODE_PATH=$(npm root -g) node tests/e2e/play_all_e2e.js # every game played to the result card on 4 screen sizes
+   rm -rf /tmp/kg_rl; python3 tests/bots_online_test.py   # Play online: 20 s search, computer players fill seats and play
+   NODE_PATH=$(npm root -g) node tests/e2e/online_bots_e2e.js # the same on a phone, plus screen kept on and app feel
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.
 9. Game music: `Sound.music('cards' | 'dice' | null)` is called on every render (idempotent). Step it back with `Sound.duck(reason, level)` (`call`, `min`; tunes duck it themselves). The sound button cycles `on → fx → off` (`data-step`); never add another round button to the room's top bar: at 390 px it squeezes the game name out.
@@ -245,3 +247,6 @@ function render(v) {
 12. **Phone held sideways:** `turnPhone()` in app.js shows `.turn-card` when a coarse-pointer screen is in landscape (from `screen.orientation`, never the window shape, which flips when the keyboard opens).
 13. The service worker only reloads the page on a real update (`controllerchange` when the page already had a controller). Never reload on the first install: it threw new players back to the start.
 14. **Ambience:** `Sound.ambience(true|false)` is called on every render (idempotent): on in the lobby, game and result, off when the room is gone. Scenes live in `AMB_SCENES` (bed + spaced calls); bed files carry a baked crossfade and their exact length goes in `AMB_LEN`. It sits under the music and follows the music switch.
+15. **Computer players** (`lib/bots.php`): open tables search for real players for `BOT_WAIT_SECONDS`, then `bot_fill()` seats bots (`players.is_bot`). A bot's turn timer is `BOT_THINK_SECONDS` via `turn_secs()`, so a game's timeout move is its move; give a game a real bot move where the timeout move is a penalty (Rummy: `rm_bot_turn`). Any new turn timer must use `turn_secs($room, $seat)`. Bots are never away and a table with no humans closes.
+16. **App feel** (shell.js, every page): the screen is kept on with the Screen Wake Lock (taken again on return and on tap); the UI is not selectable and has no long-press menu, typing fields and `.msg-body` are. Anything tappable needs a pressed state.
+17. **Hidden voice bar:** open tables hide `#voice`; anything placed in the room grid must not depend on the voice row existing (see the `.voice[hidden]` rules).
