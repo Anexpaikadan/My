@@ -1,0 +1,47 @@
+<template>
+  <style>@font-face{font-family:'Noto Sans Malayalam';src:url('assets/fonts/NotoSansMalayalam.ttf');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Poppins,sans-serif;color:#1a1206}
+.gr{position:absolute;inset:0}
+.deco{position:absolute;width:1300px;height:1300px;color:rgba(26,18,6,.10)}
+.deco svg{width:100%;height:100%;fill:currentColor}
+.panel{position:absolute;left:120px;top:496px;width:768px;height:744px;box-sizing:border-box;border:10px solid #05070c;border-radius:44px;overflow:hidden;background:#0a0e18;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.cam{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.cam video{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.title{position:absolute;left:132px;top:322px;width:768px;font-weight:800;font-size:84px;line-height:1.02;letter-spacing:-.02em}
+.title .w{display:inline-block}
+.ml{display:block;font-family:'Noto Sans Malayalam',sans-serif;font-weight:700;font-size:52px;line-height:1.2;letter-spacing:0;margin-top:4px}
+
+.gr{background:#f2a53a}
+.bub{position:absolute;border-radius:40px;padding:22px 40px 30px;font-weight:800;font-size:84px;line-height:1.05;letter-spacing:-.02em}
+.bub small{display:block;font-size:34px;font-weight:700;letter-spacing:0;margin-bottom:4px}
+#hook-b1{left:120px;top:330px;background:#fff;border-bottom-left-radius:10px}
+#hook-b1 small{color:#2a5bd7}
+#hook-b2{right:192px;top:600px;background:#1a1206;color:#fff;border-bottom-right-radius:10px}
+#hook-b2 small{color:#f2a53a}
+#hook-btn{position:absolute;left:184px;top:900px;width:640px;height:auto}
+#hook-hand{position:absolute;left:560px;top:960px;width:130px;height:130px}
+#hook-fill{position:absolute;inset:0;background:#187a42;opacity:0}
+</style>
+  <div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+    <div class="gr"></div>
+    <div id="hook-deco" class="deco" data-layout-ignore style="left:380px;top:980px"><svg class="" style="" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m3 20l1.3-3.9C1.976 12.663 2.874 8.228 6.4 5.726c3.526-2.501 8.59-2.296 11.845.48c3.255 2.777 3.695 7.266 1.029 10.501S11.659 20.922 7.7 19z"/></svg></div>
+    <div id="hook-b1" class="bub"><small>Biju</small><span class="w">Ludo</span> <span class="w">tonight?</span></div>
+    <div id="hook-b2" class="bub"><small>Devu</small><span class="w">Room</span> <span class="w">link?</span></div>
+    <img id="hook-btn" src="assets/rec/share-button.png" alt="Invite on WhatsApp">
+    <div id="hook-hand"><svg viewBox="0 0 24 24" style="width:100%;height:100%"><g fill="#fff" stroke="#1a1206" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M8 13V4.5a1.5 1.5 0 0 1 3 0V12m0-.5v-2a1.5 1.5 0 1 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V12"/><path d="M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2h.208a6 6 0 0 1-5.012-2.7L7 19q-.468-.718-3.286-5.728a1.5 1.5 0 0 1 .536-2.022a1.87 1.87 0 0 1 2.28.28L8 13"/></g></svg></div>
+    <div id="hook-fill"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#hook-deco', { rotation: 0 }, { rotation: 12, duration: 3, ease: 'none' }, 0);
+    tl.fromTo('#hook-b2', { opacity: 0, y: 40, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: 'expo.out' }, 0.5);
+    tl.fromTo('#hook-btn', { opacity: 0, y: 90, scale: 0.85 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, 0.95);
+    tl.fromTo('#hook-hand', { x: 520, y: 760, rotation: -20 }, { x: 0, y: 0, rotation: 0, duration: 0.42, ease: 'power3.out' }, 1.05);
+    tl.to('#hook-hand', { scale: 0.84, duration: 0.07, ease: 'power2.in', yoyo: true, repeat: 1 }, 1.47);
+    tl.to('#hook-btn', { scale: 0.95, duration: 0.07, ease: 'power2.in', yoyo: true, repeat: 1 }, 1.48);
+    tl.to(['#hook-b1', '#hook-b2', '#hook-hand'], { opacity: 0, filter: 'blur(10px)', duration: 0.2, ease: 'power2.in' }, 1.6);
+    tl.to('#hook-btn', { scale: 16, transformOrigin: '6% 50%', duration: 0.36, ease: 'power3.in' }, 1.63);
+    tl.to('#hook-fill', { opacity: 1, duration: 0.14, ease: 'power1.in' }, 1.82);
+    window.__timelines["hook"] = tl;
+  </script>
+</template>

@@ -1,0 +1,11 @@
+{
+  "name": "reel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.11 preview",
+    "check": "npx --yes hyperframes@0.10.11 check",
+    "render": "npx --yes hyperframes@0.10.11 render",
+    "share": "npx --yes hyperframes@0.10.11 share"
+  }
+}

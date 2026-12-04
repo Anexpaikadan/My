@@ -1,0 +1,44 @@
+<template>
+  <style>@font-face{font-family:'Noto Sans Malayalam';src:url('assets/fonts/NotoSansMalayalam.ttf');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Poppins,sans-serif;color:#1a1206}
+.gr{position:absolute;inset:0}
+.deco{position:absolute;width:1300px;height:1300px;color:rgba(26,18,6,.10)}
+.deco svg{width:100%;height:100%;fill:currentColor}
+.panel{position:absolute;left:120px;top:496px;width:768px;height:744px;box-sizing:border-box;border:10px solid #05070c;border-radius:44px;overflow:hidden;background:#0a0e18;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.cam{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.cam video{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.title{position:absolute;left:132px;top:322px;width:768px;font-weight:800;font-size:84px;line-height:1.02;letter-spacing:-.02em}
+.title .w{display:inline-block}
+.ml{display:block;font-family:'Noto Sans Malayalam',sans-serif;font-weight:700;font-size:52px;line-height:1.2;letter-spacing:0;margin-top:4px}
+
+#lobby-g1{background:#187a42}
+#lobby-g2{background:#ff5fa2;opacity:0}
+#lobby-t1{color:#fff}
+#lobby-deco2{opacity:0}
+</style>
+  <div id="root" data-composition-id="lobby" data-width="1080" data-height="1920">
+    <div id="lobby-g1" class="gr"></div>
+    <div id="lobby-g2" class="gr"></div>
+    <div id="lobby-deco" class="deco" data-layout-ignore style="left:300px;top:1000px"><svg class="" style="" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-17.87a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></svg></div>
+    <div id="lobby-deco2" class="deco" data-layout-ignore style="left:300px;top:1000px"><svg class="" style="" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M255.875 19.47c-33.142 0-59.844 26.822-59.844 60.186s26.703 60.156 59.845 60.156s59.875-26.792 59.875-60.156s-26.734-60.186-59.876-60.186m-50.688 120.343c-2.908 1.23-5.658 2.53-8.187 3.937c-14.467 8.046-21.47 17.86-21.47 27.094s7.003 19.08 21.47 27.125c14.467 8.044 35.51 13.436 58.875 13.436s44.408-5.392 58.875-13.437c14.467-8.047 21.47-17.892 21.47-27.126s-7.003-19.048-21.47-27.094c-2.53-1.406-5.28-2.708-8.188-3.938c-13.696 11.647-31.392 18.688-50.687 18.688c-19.3 0-36.996-7.034-50.688-18.688zm78.875 87.906c-8.948 1.54-18.394 2.374-28.187 2.374A167 167 0 0 1 229 227.937a74.7 74.7 0 0 1 4.906 21.656c2.456 33.554-17.04 69.573-58.47 93.594l-.155.093l-.155.095c-20.062 10.653-30.28 24.056-30.28 36.97c0 12.9 10.28 26.46 30.343 37.217c20.062 10.76 48.86 17.844 80.75 17.844s60.687-7.085 80.75-17.844c20.062-10.758 30.343-24.318 30.343-37.218c0-13.127-10.773-26.656-31.655-37.406l-.22-.125l-.186-.094c-40.344-23.394-58.705-59.676-55.908-93.22a78.5 78.5 0 0 1 5-21.78zM128.845 395.655c-5.592 3.72-10.256 7.61-13.875 11.53c-6.9 7.48-9.94 14.64-9.94 21.845c0 7.206 3.04 14.397 9.94 21.876c6.898 7.48 17.6 14.852 31.28 21.125c27.36 12.547 66.42 20.69 109.625 20.69c43.206 0 82.295-8.143 109.656-20.69c13.682-6.27 24.352-13.644 31.25-21.124c6.9-7.48 9.97-14.67 9.97-21.875c0-7.204-3.07-14.363-9.97-21.842c-3.597-3.902-8.238-7.767-13.78-11.47c-5.638 15.6-19.584 28.706-37.5 38.313c-23.533 12.62-54.947 20.095-89.563 20.095s-66.06-7.474-89.593-20.094c-17.94-9.62-31.887-22.747-37.5-38.374z"/></svg></div>
+    <div id="lobby-t1" class="title"><span class="w">Friends</span> <span class="w">join</span><br><span class="w">from</span> <span class="w">the</span> <span class="w">link</span></div>
+    <div id="lobby-t2" class="title"><span class="w">Ludo</span><span id="lobby-ml" class="ml">ലൂഡോ</span></div>
+    <div id="lobby-panel" class="panel" style=""><div id="lobby-cam" class="cam"><video id="lobby-vid" class="clip" src="assets/rec/lobby.mp4" data-start="0" data-duration="3.2" data-media-start="0.8" data-playback-rate="1.5" muted playsinline style="width:1170px !important;height:2532px !important;max-width:none !important;object-fit:fill !important;inset:auto !important;left:0;top:0"></video></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.set('#lobby-cam', { transformOrigin: '0 0', x: -24.9, y: -361.5, scale: 0.8311 }, 0);
+    tl.fromTo('#lobby-deco', { rotation: 0 }, { rotation: 12.8, duration: 3.2, ease: 'none' }, 0);
+    tl.fromTo('#lobby-panel', { opacity: 0, scale: 0.72 }, { opacity: 1, scale: 1, duration: 0.42, ease: 'expo.out' }, 0);
+    tl.fromTo('#lobby-t1 .w', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.13, stagger: 0.067, ease: 'power2.out' }, 0.12);
+    tl.set('#lobby-t2 .w, #lobby-ml', { opacity: 0 }, 0);
+    tl.to('#lobby-t1 .w', { opacity: 0, filter: 'blur(8px)', duration: 0.18, stagger: 0.03, ease: 'power2.in' }, 2.1);
+    tl.to('#lobby-g2', { opacity: 1, duration: 0.4, ease: 'power2.inOut' }, 2.25);
+    tl.to('#lobby-deco', { opacity: 0, duration: 0.4 }, 2.25);
+    tl.to('#lobby-deco2', { opacity: 1, duration: 0.4 }, 2.25);
+    tl.to('#lobby-cam', { x: 21.2, y: -419.9, scale: 0.5881, duration: 0.5, ease: 'power2.inOut' }, 2.2);
+    tl.fromTo('#lobby-t2 .w', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.13, stagger: 0.067, ease: 'power2.out' }, 2.45);
+    tl.fromTo('#lobby-ml', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.2, ease: 'power2.out' }, 2.6);
+    window.__timelines["lobby"] = tl;
+  </script>
+</template>

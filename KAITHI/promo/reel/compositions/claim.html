@@ -1,0 +1,35 @@
+<template>
+  <style>@font-face{font-family:'Noto Sans Malayalam';src:url('assets/fonts/NotoSansMalayalam.ttf');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Poppins,sans-serif;color:#1a1206}
+.gr{position:absolute;inset:0}
+.deco{position:absolute;width:1300px;height:1300px;color:rgba(26,18,6,.10)}
+.deco svg{width:100%;height:100%;fill:currentColor}
+.panel{position:absolute;left:120px;top:496px;width:768px;height:744px;box-sizing:border-box;border:10px solid #05070c;border-radius:44px;overflow:hidden;background:#0a0e18;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.cam{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.cam video{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.title{position:absolute;left:132px;top:322px;width:768px;font-weight:800;font-size:84px;line-height:1.02;letter-spacing:-.02em}
+.title .w{display:inline-block}
+.ml{display:block;font-family:'Noto Sans Malayalam',sans-serif;font-weight:700;font-size:52px;line-height:1.2;letter-spacing:0;margin-top:4px}
+
+.gr{background:#f2a53a}
+.line{position:absolute;left:120px;width:768px;font-weight:800;font-size:108px;line-height:1;letter-spacing:-.03em}
+#claim-l1{top:470px}#claim-l2{top:620px}
+#claim-l3{top:790px}
+#claim-l3 .w{background:#0a0e18;color:#f2a53a;border-radius:24px;padding:6px 34px 16px}
+</style>
+  <div id="root" data-composition-id="claim" data-width="1080" data-height="1920">
+    <div class="gr"></div>
+    <div id="claim-deco" class="deco" data-layout-ignore style="left:330px;top:1000px"><svg class="" style="" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-17.87a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></svg></div>
+    <div id="claim-l1" class="line"><span class="w">Make</span> <span class="w">a</span> <span class="w">room.</span></div>
+    <div id="claim-l2" class="line"><span class="w">Share</span> <span class="w">the</span> <span class="w">link.</span></div>
+    <div id="claim-l3" class="line"><span class="w">Play.</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#claim-deco', { rotation: 0 }, { rotation: 6.4, duration: 1.6, ease: 'none' }, 0);
+    tl.fromTo('#claim-l1 .w', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.13, stagger: 0.067, ease: 'power2.out' }, 0.0);
+    tl.fromTo('#claim-l2 .w', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.13, stagger: 0.067, ease: 'power2.out' }, 0.4);
+    tl.fromTo('#claim-l3 .w', { opacity: 0, scale: 1.25, filter: 'blur(6px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 0.22, ease: 'expo.out' }, 0.8);
+    window.__timelines["claim"] = tl;
+  </script>
+</template>

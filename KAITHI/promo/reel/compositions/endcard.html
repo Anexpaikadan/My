@@ -1,0 +1,39 @@
+<template>
+  <style>@font-face{font-family:'Noto Sans Malayalam';src:url('assets/fonts/NotoSansMalayalam.ttf');font-weight:100 900}
+#root{position:absolute;inset:0;overflow:hidden;font-family:Poppins,sans-serif;color:#1a1206}
+.gr{position:absolute;inset:0}
+.deco{position:absolute;width:1300px;height:1300px;color:rgba(26,18,6,.10)}
+.deco svg{width:100%;height:100%;fill:currentColor}
+.panel{position:absolute;left:120px;top:496px;width:768px;height:744px;box-sizing:border-box;border:10px solid #05070c;border-radius:44px;overflow:hidden;background:#0a0e18;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.cam{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.cam video{position:absolute;left:0;top:0;width:1170px;height:2532px}
+.title{position:absolute;left:132px;top:322px;width:768px;font-weight:800;font-size:84px;line-height:1.02;letter-spacing:-.02em}
+.title .w{display:inline-block}
+.ml{display:block;font-family:'Noto Sans Malayalam',sans-serif;font-weight:700;font-size:52px;line-height:1.2;letter-spacing:0;margin-top:4px}
+
+.gr{background:#0a0e18}
+#endcard-icon{position:absolute;left:334px;top:300px;width:340px;height:340px;border-radius:76px}
+#endcard-name{position:absolute;left:120px;top:664px;width:768px;text-align:center;font-weight:800;font-size:150px;line-height:1;letter-spacing:.02em;color:#f2a53a}
+#endcard-ml{position:absolute;left:120px;top:830px;width:768px;text-align:center;font-family:'Noto Sans Malayalam',sans-serif;font-weight:700;font-size:64px;color:#d9a42b}
+#endcard-games{position:absolute;left:120px;top:950px;width:768px;text-align:center;font-weight:600;font-size:36px;line-height:1.35;color:#ece6d6}
+#endcard-cta{position:absolute;left:174px;top:1080px;width:660px;height:120px;border-radius:24px;background:#f2a53a;color:#1a1206;font-weight:700;font-size:48px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 0 #a86a12}
+</style>
+  <div id="root" data-composition-id="endcard" data-width="1080" data-height="1920">
+    <div class="gr"></div>
+    <img id="endcard-icon" src="assets/img/icon-512.png" alt="KAITHI">
+    <div id="endcard-name">KAITHI</div>
+    <div id="endcard-ml">കൈതി</div>
+    <div id="endcard-games">Rummy · Ludo · Kazhutha<br>Thaayam · Kallan-Police</div>
+    <div id="endcard-cta">kaithi.daybill.online</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#endcard-icon', { opacity: 0, scale: 2.3, rotation: -14 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.28, ease: 'power4.in' }, 0);
+    tl.to('#endcard-icon', { scale: 1.05, duration: 0.07, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.28);
+    tl.fromTo('#endcard-name', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.3, ease: 'power3.out' }, 0.32);
+    tl.fromTo('#endcard-ml', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.18, ease: 'power2.out' }, 0.45);
+    tl.fromTo('#endcard-games', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.18, ease: 'power2.out' }, 0.55);
+    tl.fromTo('#endcard-cta', { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.4, ease: 'expo.out' }, 0.62);
+    window.__timelines["endcard"] = tl;
+  </script>
+</template>

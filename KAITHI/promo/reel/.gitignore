@@ -1,0 +1,4 @@
+.hyperframes/
+renders/
+*.mp4.tmp
+node_modules/
