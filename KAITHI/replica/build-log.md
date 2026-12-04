@@ -405,3 +405,11 @@ Checked the board animations, their sounds and the music against the game-detail
   - the banner is one line at 44 px; the meld tip is .8rem;
   - on your own Rummy turn (`.stage:has(> .hand > .tools-turn)`) the player strip and the meld tip are hidden. Every Rummy hand holds 13 cards, so the strip tells you little while you throw, and the banner says what to do.
 - After: everything fits at 390x844, 375x667 and 412x915, waiting and on your turn. At 360x640, Kazhutha and the Rummy turn fit; the waiting Rummy hand fits but the Group, Ungroup and Sort row needs 43 px. 320x568 still scrolls.
+
+## v48: 360x640 Rummy fits too
+
+- New `@media (max-height: 660px)` tier after the 900px hand block: stage top padding 8px, banner min-height 36px, pile cards 46px tall (suit 1rem; the deck stays a 44px+ tap target), hand top padding 4px, meld tip .75rem (one line), chip line-height 1.25. Before, the waiting Rummy hand at 360x640 needed 43 px to reach Group, Ungroup and Sort.
+- `.opp` at max-height 900px: `flex-basis: min(168px, 50% - 6px)`, so two chips sit side by side at 360 px (the second ran off the edge). The chip is a wrapping flex row: name line, then count and score, and the score takes a third line only when both do not fit (Kazhutha "Donkey points" was cut to "Donkey poi..." at 360).
+- `handfit_e2e.js`: all views fit at 360x640, 375x667 and 390x844, waiting and on your turn.
+- `.emoji-row` at max-width 380px: `gap: 4px; padding-inline: 0; justify-content: space-between`. The v46 8px gap made 7 reactions 380px wide, so 😈 sat at 360-368px, off screen (the row scrolls, with no hint). Now at 360 the 44px boxes are 9px apart and end at 360; 375 and 390 unchanged in look; 320 still scrolls 12px.
+- Audit at 360x640: no offscreen findings left. Remaining spacing findings are the overlapping hand cards and the lobby's Invite on WhatsApp button 7px above the chat bar at the top of a scrolled stage (it scrolls clear).

@@ -3,6 +3,16 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## 360×640 phones: the whole Rummy hand too (version 48)
+
+- **No more scrolling for Group, Ungroup and Sort on 360×640 phones.** On phones 660 px tall or shorter, the pile
+  cards are a little shorter, the meld tip is one line, and the banner and the rows around the hand are a few pixels
+  tighter. Every hand card and button now fits on Rummy (waiting and on your turn) and Kazhutha.
+- **Player boxes no longer run off the edge** on 360 px phones (two now sit side by side), and Kazhutha's
+  "Donkey points" drops to its own line instead of being cut off.
+- **All 7 chat reactions show on 360 px phones.** The last one (😈) sat just past the edge of the screen; the row
+  now spreads across the full width.
+
 ## Your whole hand on one screen (version 47)
 
 - **Rummy and Kazhutha hands fit on phones without scrolling.** On an iPhone SE (375×667) you had to scroll to
@@ -18,7 +28,7 @@ The newest steps are at the top.
   | --- | --- | --- | --- |
   | 390×844 | fits | fits (needed 112 px of scrolling) | fits |
   | iPhone SE (375×667) | fits (needed 212 px) | fits (needed 359 px) | fits (needed 52 px) |
-  | 360×640 | cards fit; Group, Ungroup and Sort need a 43 px scroll (needed 239 px) | fits (needed 386 px) | fits (needed 79 px) |
+  | 360×640 | cards fit; Group, Ungroup and Sort need a 43 px scroll (needed 239 px; fits from version 48) | fits (needed 386 px) | fits (needed 79 px) |
 
   On a 320×568 phone you still scroll. Taller phones keep the full-size cards.
 

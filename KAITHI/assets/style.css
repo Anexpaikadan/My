@@ -209,6 +209,9 @@ input:not([type=radio]):focus { outline: none; box-shadow: var(--focus); }
 .msg-sys { align-self: center; max-width: 95%; text-align: center; font-size: var(--fs-sm); background: var(--accent-soft); }
 .emoji-row { display: flex; gap: var(--s2); padding: var(--s1) var(--s3); overflow-x: auto; }
 .emoji { font-size: 1.3rem; min-width: var(--tap); min-height: var(--tap); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+/* 360px phones: 7 reactions at 44px plus 8px gaps and padding ran 8px past the edge (the last one hid off screen).
+   Spread them edge to edge instead: the boxes keep 44px and land about 8px apart; each glyph sits mid-box. */
+@media (max-width: 380px) { .emoji-row { gap: 4px; padding-inline: 0; justify-content: space-between; } }
 .chat-form { display: flex; gap: var(--s2); padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom)); }
 
 @media (min-width: 900px) {
@@ -1106,8 +1109,11 @@ body[data-page="room"] .hand-tip { line-height: 1.35; }
   body[data-page="room"] .hand .pc.is-sel { transform: translateY(-6px); }
   body[data-page="room"] .tools-turn { flex-wrap: nowrap; }
   body[data-page="room"] .tools-turn .btn { flex: 1 1 0; min-width: 0; min-height: var(--tap); padding: var(--s1) var(--s2); font-size: var(--fs-sm); line-height: 1.15; }
-  body[data-page="room"] .opp { grid-template-columns: auto 1fr; column-gap: var(--s2); flex-basis: 168px; }
-  body[data-page="room"] .opp > .player-head { grid-column: 1 / -1; flex-wrap: nowrap; min-width: 0; }
+  /* name and badges on the first line; card count and score share the second, and the score drops to a third
+     line only when both do not fit (Kazhutha's "Donkey points" on a 360px phone) */
+  body[data-page="room"] .opp { display: flex; flex-wrap: wrap; align-content: center; column-gap: var(--s2); row-gap: 0; flex-basis: min(168px, calc(50% - 6px)); }
+  body[data-page="room"] .opp > .player-head { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; }
+  body[data-page="room"] .opp > span { max-width: 100%; }
   body[data-page="room"] .opp .seat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   /* Rummy, your turn: every hand holds 13 cards, so the player strip steps aside while you draw and throw */
   body[data-page="room"] .stage:has(> .hand > .tools-turn) > .opps { display: none; }
@@ -1122,6 +1128,17 @@ body[data-page="room"] .hand-tip { line-height: 1.35; }
   body[data-page="room"] .hand > .tools:not(.tools-turn) .btn { flex: 1 1 auto; min-width: 0; padding: var(--s1) var(--s2); }
   body[data-page="room"] .banner { font-size: var(--fs-sm); padding: var(--s1) var(--s3); min-height: var(--tap); align-content: center; }
   body[data-page="room"] .hand-tip { font-size: .8rem; line-height: 1.25; }
+}
+/* Phones 660px tall and under (360x640): the same, a little tighter, so Group, Ungroup and Sort stay on screen too.
+   Pile cards are 46px tall (the deck stays a 44px+ tap target); the banner and the rows around the hand lose 4px each. */
+@media (max-height: 660px) {
+  body[data-page="room"] .stage { padding-top: var(--s2); }
+  body[data-page="room"] .banner { min-height: 36px; }
+  body[data-page="room"] .piles .pc:not(.pc-sm) { height: 46px; }
+  body[data-page="room"] .piles .pc-suit { font-size: 1rem; }
+  body[data-page="room"] .stage > .hand { padding-top: var(--s1); }
+  body[data-page="room"] .hand-tip { font-size: .75rem; }
+  body[data-page="room"] .opp { line-height: 1.25; }
 }
 body[data-page="room"] > .foot { display: none; }
 
