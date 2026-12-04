@@ -242,6 +242,7 @@ function dev_stats(): array
         'devices'        => $one('SELECT COUNT(*) FROM push_subscriptions'),
         'notifs_today'   => $one('SELECT COUNT(*) FROM notifications WHERE created_at > NOW(3) - INTERVAL 1 DAY'),
         'push_ready'     => push_ready(),
+        'voice_relay'    => voice_relay_status(),
     ];
 }
 

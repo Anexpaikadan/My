@@ -53,9 +53,14 @@
     const s = d.stats;
     const stats = [['Version', s.version], ['Players', s.players], ['Active 24h', s.active_24h], ['Games playing', s.rooms_playing],
       ['Rooms waiting', s.rooms_waiting], ['Open tables', s.open_tables], ['Notification users', s.subscribers],
-      ['Devices', s.devices], ['Notifications today', s.notifs_today]];
+      ['Devices', s.devices], ['Notifications today', s.notifs_today],
+      ['Voice relay', s.voice_relay.ok ? s.voice_relay.how + ' ✓' : (s.voice_relay.how === 'none' ? 'Not set' : 'Not working')]];
     $('#stats').replaceChildren(...stats.flatMap(([k, v]) => [el('div', { class: 'stat' }, el('dt', { text: k }), el('dd', { text: String(v) }))]));
     $('#push-warning').hidden = !!s.push_ready;
+    $('#relay-warning').hidden = s.voice_relay.ok;
+    $('#relay-warning').textContent = s.voice_relay.how === 'none'
+      ? 'Voice relay is not set: a few phones on some mobile networks can\'t join each other\'s voice chat. Add Metered in config.php (see SETUP.md).'
+      : 'Voice relay is set (' + s.voice_relay.how + ') but no relay came back: check the Metered app name and API key in config.php.';
     $('#cur-version').textContent = s.version;
 
     // app link + QR

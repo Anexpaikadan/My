@@ -228,6 +228,7 @@ function render(v) {
 7. Run the tests (they need the dev server on :8080 and the DB):
    ```bash
    php tests/ludo_rules_test.php                          # and the other *_rules_test.php
+   php tests/turn_test.php                                # voice relay settings (Metered) against a fake Metered on :8093
    rm -rf /tmp/kg_rl; python3 tests/ludo_api_test.py      # clear the rate limit between suites
    NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # gamefeel, game_window, ludo, voice, motion
    NODE_PATH=$(npm root -g) node tests/e2e/voice_recover_e2e.js # 4 phones at once, rejoin, reload, mic lost, dropped, unreachable

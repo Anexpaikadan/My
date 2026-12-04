@@ -30,6 +30,7 @@ $maxUpload = ini_get('upload_max_filesize');
     <section class="card">
       <h2>Today</h2>
       <dl id="stats" class="stats"></dl>
+      <p id="relay-warning" class="notice" hidden></p>
       <p id="push-warning" class="notice" hidden>Push is not set up: run <code>php tools/make_keys.php</code> and paste the lines into config.php.</p>
     </section>
 

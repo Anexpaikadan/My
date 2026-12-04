@@ -22,14 +22,132 @@ function voice_enabled(): bool
     return (bool)(config()['voice_enabled'] ?? true);
 }
 
-/** STUN finds each phone's public address. TURN relays audio when two networks cannot reach each other directly. */
+/**
+ * STUN finds each phone's public address. TURN relays audio when two networks cannot reach each other directly
+ * (phones still talk directly whenever they can, so the relay is only used for the calls that need it).
+ *
+ * Three ways to set a relay up in config.php, the first one found wins:
+ *   'ice_servers' => [...]                                   your own list, used as it is
+ *   'metered' => ['app' => 'yourapp', 'api_key' => '...']    Metered: the server asks Metered for the TURN list
+ *                                                            (the key stays on the server), cached for an hour
+ *   'metered' => ['username' => '...', 'credential' => '...'] Metered's fixed TURN username and password
+ */
+const ICE_DEFAULT_STUN = ['urls' => ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']];
+const METERED_CACHE_SECONDS = 3600;          // ask Metered again after an hour
+const METERED_STALE_SECONDS = 86400;         // if Metered can't be reached, an older list still beats no relay
+
 function voice_ice_servers(): array
 {
     $c = config();
     if (!empty($c['ice_servers']) && is_array($c['ice_servers'])) {
         return array_values($c['ice_servers']);
     }
-    return [['urls' => ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']]];
+    $m = $c['metered'] ?? null;
+    if (is_array($m)) {
+        if (!empty($m['api_key']) && !empty($m['app'])) {
+            $list = metered_ice_servers((string)$m['app'], (string)$m['api_key'], $m['endpoint'] ?? null);
+            if ($list) {
+                return array_merge([ICE_DEFAULT_STUN], $list);
+            }
+        } elseif (!empty($m['username']) && !empty($m['credential'])) {
+            return [ICE_DEFAULT_STUN, metered_static((string)$m['username'], (string)$m['credential'])];
+        }
+    }
+    return [ICE_DEFAULT_STUN];
+}
+
+/** Metered's fixed relay addresses: UDP and TCP on 80 and 443, and TLS on 443 for networks that only allow HTTPS. */
+function metered_static(string $user, string $pass): array
+{
+    return [
+        'urls' => ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp',
+                   'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'],
+        'username' => $user, 'credential' => $pass,
+    ];
+}
+
+/**
+ * The TURN list from Metered's credentials API (GET https://<app>.metered.live/api/v1/turn/credentials?apiKey=...),
+ * kept in a temp file for an hour. Returns [] when there is no usable list, so the call still works on STUN.
+ */
+function metered_ice_servers(string $app, string $key, ?string $endpoint = null): array
+{
+    if (!preg_match('/^[a-z0-9][a-z0-9-]{0,62}$/i', $app)) {
+        return [];
+    }
+    $file = sys_get_temp_dir() . '/kg_ice_' . sha1($app . '|' . $key) . '.json';
+    $age = is_file($file) ? time() - (int)filemtime($file) : PHP_INT_MAX;
+    $cached = $age < METERED_STALE_SECONDS ? ice_list_clean(json_decode((string)@file_get_contents($file), true)) : [];
+    if ($cached && $age < METERED_CACHE_SECONDS) {
+        return $cached;
+    }
+    $url = ($endpoint ?: "https://{$app}.metered.live/api/v1/turn/credentials") . '?apiKey=' . rawurlencode($key);
+    $fresh = ice_list_clean(json_decode((string)http_get($url, 4), true));
+    if ($fresh) {
+        @file_put_contents($file, json_encode($fresh), LOCK_EX);
+        @chmod($file, 0600);
+        return $fresh;
+    }
+    if ($cached) {
+        @touch($file, time() - METERED_CACHE_SECONDS + 300);   // try Metered again in 5 minutes, not on every join
+    }
+    return $cached;
+}
+
+/** Keep only well-formed entries: {urls: string|string[] of stun:/turn:/turns: addresses, username?, credential?}. */
+function ice_list_clean($list): array
+{
+    if (!is_array($list) || $list !== array_values($list)) {
+        return [];
+    }
+    $out = [];
+    foreach (array_slice($list, 0, 12) as $e) {
+        if (!is_array($e)) {
+            continue;
+        }
+        $urls = array_values(array_filter((array)($e['urls'] ?? $e['url'] ?? []),
+            fn($u) => is_string($u) && strlen($u) < 200 && preg_match('/^(stun|turns?):[^\s]+$/', $u)));
+        if (!$urls) {
+            continue;
+        }
+        $x = ['urls' => $urls];
+        foreach (['username', 'credential'] as $k) {
+            if (isset($e[$k]) && is_string($e[$k]) && strlen($e[$k]) < 300) {
+                $x[$k] = $e[$k];
+            }
+        }
+        $out[] = $x;
+    }
+    return $out;
+}
+
+/** A small GET with a timeout. Returns the body, or null on any failure (never stops a call from starting). */
+function http_get(string $url, int $timeout): ?string
+{
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_CONNECTTIMEOUT => $timeout, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPHEADER => ['Accept: application/json']]);
+        $body = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return is_string($body) && $code === 200 ? $body : null;
+    }
+    $ctx = stream_context_create(['http' => ['timeout' => $timeout, 'ignore_errors' => true, 'follow_location' => 0,
+        'header' => "Accept: application/json\r\n"]]);
+    $body = @file_get_contents($url, false, $ctx);
+    $ok = isset($http_response_header[0]) && preg_match('#^HTTP/\S+ 200#', $http_response_header[0]);
+    return is_string($body) && $ok ? $body : null;
+}
+
+/** For the developer page: which relay voice calls get, and whether it works right now. */
+function voice_relay_status(): array
+{
+    $c = config();
+    $how = !empty($c['ice_servers']) ? 'own list' : (!empty($c['metered']['api_key']) ? 'Metered (API key)'
+        : (!empty($c['metered']['username']) ? 'Metered (fixed login)' : 'none'));
+    $turn = count(array_filter(voice_ice_servers(), fn($e) => (bool)preg_grep('/^turns?:/', (array)$e['urls'])));
+    return ['how' => $how, 'ok' => $turn > 0];
 }
 
 /** The room, the caller's seat, and a check that voice is allowed here. */

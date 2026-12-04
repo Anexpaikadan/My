@@ -446,3 +446,12 @@ Checked the board animations, their sounds and the music against the game-detail
 - Auto rejoin: `V.wantOn` is true after a join and false after Leave voice; when a poll says `in_call: false` while we were on, hang up and `join(null, true)` once visible, keeping the mute (`voice_join` gets `muted`); at most 3 times in 5 minutes, then the old "cut off" toast.
 - Retries no longer stop after 6: then every 30 s (the higher seat keeps a 30 s check). A chip turns `.is-fail` (red ring, info icon) when its connection has not been up for 60 s (`p.since`, or `firstSeen` with no connection); the reason is a toast once and on tap, since tooltips never show on phones.
 - Not fixable in code: networks that block phone-to-phone need a TURN relay in `config.php` (`ice_servers`); SETUP.md says so.
+
+## v53: Metered TURN relay
+
+- `voice_ice_servers()` order: `ice_servers` (as is) > `metered.app + api_key` > `metered.username + credential` > free STUN. With Metered the free STUN entry stays first.
+- `metered_ice_servers()`: GET `https://<app>.metered.live/api/v1/turn/credentials?apiKey=…` (`endpoint` overrides it for tests), 4 s timeout (curl, or streams), app name checked against `[a-z0-9-]`; the answer goes through `ice_list_clean()` (list of objects, at most 12, `urls` must be `stun:`/`turn:`/`turns:` with no spaces, only `username`/`credential` kept) and is cached in `sys_get_temp_dir()/kg_ice_<sha1>.json` (0600) for an hour; on failure an up-to-a-day-old list is used and the next try is in 5 minutes.
+- `metered_static()`: `global.relay.metered.ca` on 80 (UDP and TCP), 443, and `turns:` 443 over TCP.
+- Developer page: `dev_stats()['voice_relay']` from `voice_relay_status()` (how it is set up, whether a TURN entry came back) → "Voice relay" stat and a `#relay-warning` note.
+- New `tests/turn_test.php` (18 checks) with `tests/fixtures/fake_metered.php` on :8093 (modes ok, down, junk; 401 on a wrong key). Checked by hand: admin dashboard in all three states; `voice_join` hands out STUN + Metered entries without the key; voice_e2e 21/21 with Metered set.
+- Metered's docs could not be fetched from this sandbox (the host is not allowed), so the endpoint and hosts follow Metered's published format from memory; the cleaner and fallbacks make a different answer harmless, and the admin line shows whether it worked on the live site.

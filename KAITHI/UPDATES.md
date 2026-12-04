@@ -3,6 +3,21 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## A relay for voice calls: Metered TURN (version 53)
+
+Some mobile networks can't connect two phones directly, so those players couldn't hear each other. KAITHI can now
+use a Metered TURN relay for exactly those calls.
+
+- **To switch it on:** make a free account at metered.ca, open TURN Server, and put your app name and API key in
+  `config.php`: `'metered' => ['app' => 'yourapp', 'api_key' => 'YOUR_KEY'],`. SETUP.md has the steps.
+- **Safe:** the API key stays on the server. Phones only get the relay addresses and a login for them.
+- **Light:** the server asks Metered once an hour, not on every call. Phones still talk directly whenever they can, so
+  the relay only carries the calls that need it.
+- **Never in the way:** if Metered is down, the last good relay list is used for up to a day, and with no list at all
+  calls still start the old way.
+- **Developer page:** a new **Voice relay** line says "Metered (API key) ✓", "Not set" or "Not working", with a note
+  saying what to fix.
+
 ## Voice chat that fixes itself (version 52)
 
 The group call was tested hard: four phones joining at the same moment, leaving and coming straight back, a reload
