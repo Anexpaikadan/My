@@ -620,6 +620,7 @@
   }
   window.addEventListener('error', (e) => {
     if (!e.error && e.target && e.target !== window) return;   // a missing image or sound, not a crash
+    if (/ResizeObserver loop/.test(e.message || '')) return;    // a browser layout warning, not a crash
     showErrorCard(e.error || e.message);
   });
   window.addEventListener('unhandledrejection', (e) => showErrorCard(e.reason));
@@ -1685,9 +1686,15 @@
     // the voice bar sticks under the top bar; on wide screens the chat panel sits below both
     if (window.ResizeObserver) {
       const rootStyle = document.documentElement.style;
+      // set the heights on the next frame: changing layout inside the observer's own callback makes Chrome
+      // report a harmless "ResizeObserver loop" error
+      let roFrame = 0;
       const ro = new ResizeObserver(() => {
-        rootStyle.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
-        rootStyle.setProperty('--voice-h', ($('#voice').hidden ? 0 : $('#voice').offsetHeight) + 'px');
+        cancelAnimationFrame(roFrame);
+        roFrame = requestAnimationFrame(() => {
+          rootStyle.setProperty('--topbar-h', $('.topbar').offsetHeight + 'px');
+          rootStyle.setProperty('--voice-h', ($('#voice').hidden ? 0 : $('#voice').offsetHeight) + 'px');
+        });
       });
       [document.body, $('.topbar'), $('#voice')].forEach(n => ro.observe(n));
     }
