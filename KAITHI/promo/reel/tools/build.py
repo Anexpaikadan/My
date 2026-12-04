@@ -124,7 +124,7 @@ scenes['ludo'] = (5.2, 2.8, scene('ludo', 2.8, ".gr{background:#ff5fa2}", f"""  
     tl.to(['#ludo-panel', '#ludo-t'], {{ x: -1150, filter: 'blur(20px)', duration: 0.26, stagger: 0.04, ease: 'power3.in' }}, 2.5);"""))
 
 # ---------------------------------------------------------------- 4. Rummy (8.0 - 10.4)
-p, s = panel('rummy', 'rummy', 0.55, 2.4, (0, 215, 390))
+p, s = panel('rummy', 'rummy', 0.95, 2.4, (0, 250, 390))
 scenes['rummy'] = (8.0, 2.4, scene('rummy', 2.4, ".gr{background:#ff4d57}", f"""    <div class="gr"></div>
 {deco('rummy', 'game-rummy', 260, 980)[0]}
     <div id="rummy-t" class="title">{words('Rummy')}<span id="rummy-ml" class="ml">റമ്മി</span></div>
@@ -132,7 +132,7 @@ scenes['rummy'] = (8.0, 2.4, scene('rummy', 2.4, ".gr{background:#ff4d57}", f"""
 {deco('rummy', 'game-rummy', 260, 980, 0, 2.4)[1]}
     tl.fromTo('#rummy-panel', {{ x: 1150, filter: 'blur(20px)' }}, {{ x: 0, filter: 'blur(0px)', duration: 0.32, ease: 'expo.out' }}, 0);
 {title_in('#rummy-t', 0.2, '#rummy-ml')}
-{move('rummy', 1.3, (15, 380, 300), 0.5)}
+{move('rummy', 1.3, (10, 480, 340), 0.5)}
     tl.to(['#rummy-panel', '#rummy-t'], {{ y: -1500, filter: 'blur(20px)', duration: 0.26, stagger: 0.03, ease: 'power3.in' }}, 2.12);"""))
 
 # ---------------------------------------------------------------- 5. Kallan-Police (10.4 - 12.8)
@@ -149,14 +149,14 @@ scenes['kp'] = (10.4, 2.4, scene('kp', 2.4, ".gr{background:#3d7bff}\n#kp-dip{po
     tl.to('#kp-dip', {{ opacity: 0.4, duration: 0.1, ease: 'none' }}, 2.29);"""))
 
 # ---------------------------------------------------------------- 6. the win (12.8 - 15.6)
-p, s = panel('win', 'result', 0.5, 2.8, (30, 90, 330), extra_style='top:520px;height:520px')
+p, s = panel('win', 'result', 1.55, 2.8, (30, 110, 330), extra_style='top:520px;height:520px')
 scenes['win'] = (12.8, 2.8, scene('win', 2.8, ".gr{background:#d9a42b}\n#win-flood{position:absolute;inset:0;background:#f2a53a;opacity:0}", f"""    <div class="gr"></div>
 {deco('win', 'trophy', 250, 960)[0]}
 {p}
     <div id="win-flood"></div>""", f"""{s.replace("y: ", "y: ", 1)}
 {deco('win', 'trophy', 250, 960, 0, 2.8)[1]}
     tl.fromTo('#win-panel', {{ opacity: 0, scale: 1.06 }}, {{ opacity: 1, scale: 1, duration: 0.2, ease: 'power2.out' }}, 0);
-{move('win', 0.6, (75, 100, 240), 0.7)}
+{move('win', 0.6, (75, 130, 240), 0.7)}
     tl.to('#win-panel', {{ scale: 0.5, y: -120, opacity: 0, filter: 'blur(8px)', duration: 0.32, ease: 'power3.in' }}, 2.45);
     tl.to('#win-flood', {{ opacity: 1, duration: 0.35, ease: 'power2.inOut' }}, 2.42);"""))
 
@@ -200,15 +200,15 @@ scenes['endcard'] = (17.2, 2.8, scene('endcard', 2.8, """
 SFX = [  # (id, file, start, volume)
     ('s-msg1', 'msg-in', 0.04, 0.8), ('s-msg2', 'msg-out', 0.52, 0.8), ('s-btn', 'good', 0.98, 0.5),
     ('s-tap1', 'tap-1', 1.5, 1.0), ('s-zoom', 'whoosh-1', 1.6, 0.8),
-    ('s-join1', 'msg-in', 2.33, 0.7), ('s-join2', 'msg-in', 3.33, 0.7),
-    ('s-start', 'start', 4.32, 0.8), ('s-board', 'board-1', 4.45, 0.7),
+    ('s-join1', 'msg-in', 3.0, 0.7), ('s-join2', 'msg-in', 4.08, 0.7),
+    ('s-start', 'start', 4.4, 0.8), ('s-board', 'board-1', 4.45, 0.7),
     ('s-dice', 'dice-shake-1', 5.6, 0.9), ('s-land', 'die-land-1', 6.0, 0.9), ('s-tap2', 'tap-1', 6.4, 0.9),
-    ('s-step1', 'pawn-step-1', 6.5, 0.9), ('s-step2', 'pawn-step-2', 6.61, 0.9), ('s-step3', 'pawn-step-3', 6.72, 0.9),
+    ('s-step1', 'pawn-step-1', 6.86, 0.9), ('s-step2', 'pawn-step-2', 6.97, 0.9), ('s-step3', 'pawn-step-3', 7.08, 0.9),
     ('s-whip1', 'whoosh-2', 7.72, 0.8),
-    ('s-tap3', 'tap-1', 8.16, 0.9)] + [(f's-flick{i}', f'flick-{i % 3 + 1}', round(8.34 + i * 0.1, 2), 0.7) for i in range(7)] + [
+    ] + [(f's-flick{i}', f'flick-{i % 3 + 1}', round(8.2 + i * 0.1, 2), 0.7) for i in range(8)] + [
     ('s-fan', 'fan', 9.5, 0.8), ('s-whip2', 'whoosh-1', 10.12, 0.8),
     ('s-tap4', 'tap-1', 10.96, 0.9), ('s-stamp', 'stamp-1', 11.16, 1.0), ('s-cuffs', 'cuffs', 11.45, 0.9),
-    ('s-win', 'win', 13.3, 0.9),
+    ('s-win', 'win', 13.0, 0.9),
     ('s-tick1', 'tick', 15.6, 0.7), ('s-tick2', 'tick', 16.0, 0.7), ('s-tick3', 'tick', 16.4, 0.7),
     ('s-mark', 'stamp-1', 17.51, 1.0)]
 def dur(f):      # the decoded length (an MP3's container length counts its padding)
