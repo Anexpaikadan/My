@@ -3,6 +3,22 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Bigger, colourful icons (version 51)
+
+The icons are bigger and every one has its own colours now, like little stickers, instead of one plain tone.
+
+- **Games:** silver handcuffs, white, blue and gold cards with a red heart, a grey donkey with pink ears, a white die
+  and a red die, a white pawn. They sit on their coloured tiles, which are bigger too (56 px, 42 px icon).
+- **Chits:** a gold crown with red gems, a parchment scroll on wooden rolls, a blue police badge with a gold star, a
+  thief in a red cap with a slate mask.
+- **Everything else:** a gold trophy and medal on red and blue ribbon, a green play button and tick, a blue and green
+  globe, a gold bell and chat bubble, a red roof on the home, red arrows to leave, blue phones, a cyan speaker. Every
+  "off" icon (mic, music, sound, ear) turns grey with a red slash, so you can see at a glance what is off.
+- **Bigger everywhere:** icons in buttons and text are about 15% bigger, the round buttons' icons 28 px, the tab bar
+  28 px, the chits about 20% bigger.
+- Icons on the solid orange, blue, green and red buttons, and the Ludo and Thaayam pieces (which show each player's
+  colour) keep one colour so they stay clear.
+
 ## KAITHI's own icons, each with its own move (version 50)
 
 Every icon in the app is now KAITHI's own drawing, made for these games: 52 icons in one chunky, two-tone style

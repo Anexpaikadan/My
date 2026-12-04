@@ -432,3 +432,9 @@ Checked the board animations, their sounds and the music against the game-detail
 - style.css "own icons" section: `.ico g { transform-box: fill-box }`, 12 shared keyframes (pop, hop, wiggle, swing, spin, roll, nudge, blink, flip, squash, unroll, fly) tuned per icon with `--r`, `--dx`, `--dy` and transform-origin; all inside `prefers-reduced-motion: no-preference`, transform and opacity only, 0.45 to 0.8 s.
 - app.js: pointerdown (and mouse pointerover) on the nearest button, link, label, summary or game tile replays `.is-anim` on its icons; on home the game tiles take turns every 2.2 s, skipped while the page is hidden.
 - Checked in headless Chromium: 113 animations run on a strip of all 52 icons, frames at 0, 180 and 330 ms show every part moving without breaking apart; no console errors.
+
+## v51: bigger, colourful icons
+
+- `draw_icons.py`: `P()`/`S()` take a colour slot `c` (class `f1`-`f4` / `s1`-`s4`; default 1, or 2 for a part with an opacity). Opacity is now `style="opacity:var(--io,<op>)"`, so a palette (`--io: 1`) makes second planes solid and mono contexts (`--io: initial`) fall back to the two-tone look. Rummy heart, police star, raja gems, kallan mask, clock hands, arrows and the off slash became their own parts with their own slot.
+- style.css "colour and size (v51)": a palette per icon, a 1.5px dark drop-shadow, mono reset on `.btn-primary/.btn-gold/.btn-siren/.btn-wa/.btn-danger`, `.ld-yard-mark`, `.gb-icon`, `.opp-score`, `.dot-shape`, `.ld-star-ico`, `ico-pawn`, `ico-shape-*`.
+- Sizes: `.ico` 1.2em → 1.4em, icon buttons 22 → 28px, tabs 24 → 28px, home tiles 48/32 → 56/42 (50/38 at max-height 700, 46/34 at 600), chits about 20% bigger (smaller step at max-height 700), sheet and splash icons 34 → 42. The wide Ludo tile gets a column gap.

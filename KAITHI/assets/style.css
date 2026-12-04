@@ -1561,3 +1561,105 @@ html:active-view-transition-type(back)::view-transition-new(root) { animation-na
   .ico-bell.is-anim .ia { animation-name: ik-swing; --r: 18deg; transform-origin: 50% 0; animation-duration: .7s; }
   .ico-bell.is-anim .ib { animation-name: ik-swing; --r: -26deg; transform-origin: 50% -200%; animation-duration: .7s; }
 }
+
+/* ---------------------------------------------------------------- own icons: colour and size (v51)
+   Each part of an icon has a colour slot (f1-f4 fills, s1-s4 strokes). Every icon below gets its own palette, so it
+   reads as a small coloured picture. On a coloured button, a player's colour mark or a Ludo/Thaayam board piece the
+   palette is switched off and the icon is two tones of the text colour, as before. */
+.ico .f1 { fill: var(--i1, currentColor); } .ico .s1 { stroke: var(--i1, currentColor); }
+.ico .f2 { fill: var(--i2, currentColor); } .ico .s2 { stroke: var(--i2, currentColor); }
+.ico .f3 { fill: var(--i3, var(--i1, currentColor)); } .ico .s3 { stroke: var(--i3, var(--i1, currentColor)); }
+.ico .f4 { fill: var(--i4, var(--i2, currentColor)); } .ico .s4 { stroke: var(--i4, var(--i2, currentColor)); }
+.ico { --io: 1; filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, .35)); }
+
+/* games and chits: light bodies with dark and bright details, so they read on their coloured tiles and on dark */
+.ico-game-kallan_police { --i1: #eef2f8; --i2: #93a4c2; }
+.ico-game-rummy { --i1: #fff8ec; --i2: #4d7dff; --i3: #ff2e45; --i4: #ffd23c; }
+.ico-game-kazhutha { --i1: #b8ada0; --i2: #3a302a; --i3: #ff8fb0; --i4: #fff1dc; }
+.ico-game-thaayam { --i1: #fff8ec; --i2: #ff3b4e; }
+.ico-game-ludo { --i1: #ffffff; --i2: #ff8cc6; }
+.ico-role-raja { --i1: #ffcc33; --i2: #e0861a; --i3: #ff3b4e; }
+.ico-role-manthri { --i1: #f7e6bd; --i2: #b5773a; }
+.ico-role-police { --i1: #3d7bff; --i2: #7aa7ff; --i3: #ffd23c; }
+.ico-role-kallan { --i1: #e5484d; --i2: #a8282e; --i3: #5d6789; }
+/* boards and scores */
+.ico-star { --i1: #ffcc33; --i2: #ff8a3d; }
+.ico-dice { --i1: #fff8ec; --i2: #c4b294; }
+:is(.ico-lock, .ico-unlock) { --i1: #ffcc33; --i2: #c9d2df; }
+.ico-plus { --i1: #3ddc84; }
+.ico-trophy { --i1: #ffcc33; --i2: #e0921a; --i3: #9a6532; }
+.ico-medal { --i1: #ffcc33; --i2: #4da3ff; --i3: #ff8a3d; --i4: #ff4d5e; }
+/* voice and sound; every "off" icon is grey with a red slash */
+.ico-mic { --i1: #4da3ff; --i2: #c9d2df; }
+:is(.ico-mic-off, .ico-music-off, .ico-ear-off) { --i4: #8b94aa; --i3: #ff4d5e; }
+.ico-volume { --i1: #39d0e0; --i2: #8de6ef; --i3: #ffcc33; }
+.ico-volume-off { --i1: #ff4d5e; --i3: #8b94aa; }
+.ico-music { --i1: #a78bfa; --i2: #ff6fb1; --i3: #ff6fb1; }
+.ico-headphones { --i1: #ff4d5e; --i2: #c9d2df; }
+.ico-hang-up { --i1: #ff4d5e; }
+:is(.ico-phone, .ico-phone-turn, .ico-android) { --i1: #4da3ff; --i2: #c4e2ff; --i3: #3ddc84; }
+.ico-phone-turn { --i3: #ffcc33; }
+/* window controls and navigation */
+:is(.ico-minimize, .ico-maximize) { --i1: #39d0e0; --i2: #ff6fb1; }
+.ico-close { --i1: #ff5a67; }
+.ico-home { --i1: #fff0cf; --i2: #c98a4b; --i3: #ff4d5e; }
+.ico-leave { --i1: #c98a4b; --i2: #8a5a2b; --i3: #ff4d5e; }
+.ico-logout { --i2: #c9d2df; --i3: #ff4d5e; }
+.ico-play { --i1: #3ddc84; }
+.ico-world { --i1: #3ddc84; --i2: #2f7de1; }
+.ico-chat { --i1: #ffcc33; }
+.ico-users { --i1: #4da3ff; --i2: #a78bfa; }
+.ico-whatsapp { --i1: #25d366; }
+.ico-share { --i1: #4da3ff; --i2: #c9d2df; --i3: #ff6fb1; --i4: #3ddc84; }
+.ico-copy { --i1: #4da3ff; --i2: #a78bfa; }
+.ico-send { --i1: #4da3ff; --i2: #1d5fc4; }
+.ico-check { --i1: #3ddc84; }
+.ico-info { --i1: #4da3ff; }
+.ico-clock { --i1: #ffcc33; --i2: #fff0cf; --i3: #222b47; }
+.ico-download { --i1: #3ddc84; --i2: #c9d2df; }
+.ico-bell { --i1: #ffcc33; --i2: #fff3c4; --i3: #e0861a; }
+
+/* no palette where the colour already means something or the button is a solid colour */
+:is(.btn-primary, .btn-gold, .btn-siren, .btn-wa, .btn-danger, .ld-yard-mark, .gb-icon, .opp-score) .ico,
+.ico:is(.dot-shape, .ld-star-ico, .ico-pawn, [class*="ico-shape-"]) {
+  --i1: currentColor; --i2: currentColor; --i3: currentColor; --i4: currentColor; --io: initial; filter: none;
+}
+
+/* bigger icons */
+.ico { width: 1.4em; height: 1.4em; vertical-align: -.3em; }
+.icon-btn .ico { width: 28px; height: 28px; }
+.icon-btn svg { width: 26px; height: 26px; }
+.tab svg { width: 28px; height: 28px; }
+.step-icon svg { width: 24px; height: 24px; }
+.gt-icon { width: 56px; height: 56px; border-radius: 16px; }
+.gt-icon .ico { width: 42px; height: 42px; }
+.gs-icon .ico, .sp-icon .ico { width: 42px; height: 42px; }
+.topbar-home .ico { width: 28px; height: 28px; }
+.topbar-home[class*="gt-"] .ico { width: 34px; height: 34px; }
+.chit-icon .ico { width: 2.5rem; height: 2.5rem; }
+.my-chit .chit-icon .ico { width: 2.9rem; height: 2.9rem; }
+.table-grid .chit-icon .ico { width: 2.1rem; height: 2.1rem; }
+.vchip-ico .ico { width: 17px; height: 17px; }
+.vbtn .ico, .vbtn-leave .ico { width: 22px; height: 22px; }
+.gb-icon .ico { width: 30px; height: 30px; }
+.sp-tap .ico { width: 26px; height: 26px; }
+.co-icon .ico { width: 36px; height: 36px; }
+.rh-badge .ico { width: 56px; height: 56px; }
+.kp-stamp .ico { width: 36px; height: 36px; }
+.opp-score .ico, .opp .muted .ico { width: 1.15em; height: 1.15em; }
+@media (max-height: 700px) {
+  body[data-page="room"] .my-chit .chit-icon .ico { width: 1.9rem; height: 1.9rem; }
+  body[data-page="room"] .table-grid .chit-icon .ico { width: 1.55rem; height: 1.55rem; }
+}
+@media (max-height: 700px) {
+  .gt-icon { width: 50px; height: 50px; border-radius: 14px; }
+  .gt-icon .ico { width: 38px; height: 38px; }
+}
+@media (max-height: 600px) {
+  .gt-icon { width: 46px; height: 46px; border-radius: 13px; }
+  .gt-icon .ico { width: 34px; height: 34px; }
+}
+.game-tile:last-child:nth-child(odd) { column-gap: var(--s3); }
+@media (min-width: 560px) { .game-tile:last-child:nth-child(odd) { column-gap: normal; } }
+/* on the gold Raja chit the crown is darker gold with a light rim, so it stands out */
+.chit-raja .ico-role-raja { --i1: #8a5a12; --i2: #5e3c08; filter: drop-shadow(0 0 1.5px rgba(255, 246, 214, .9)); }
