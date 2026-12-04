@@ -17,6 +17,7 @@
   --accent-soft: rgba(217, 164, 43, .16);
   --siren-red: #ff4d57;
   --siren-blue: #3d7bff;
+  --siren-blue-btn: #2a63e6; /* the blue as a button fill: white text on it is 5.2:1 (#3d7bff was 3.8:1) */
   --danger: #c42f37;         /* buttons, with white text */
   --danger-ink: #ffffff;
   --danger-text: #ff8a8f;    /* red text on the dark background */
@@ -168,6 +169,8 @@ input:not([type=radio]):focus { outline: none; box-shadow: var(--focus); }
 @media (max-width: 480px) {
   .topbar { gap: var(--s2); padding: var(--s2) var(--s3); }
   .code-pill { display: none; }
+  /* the five controls leave the name about 90px: a long one (Kallan-Police) takes two lines instead of being cut */
+  .topbar-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; font-size: .95rem; }
 }
 
 /* phones: chat is a bar at the bottom that opens into a sheet */
@@ -199,7 +202,7 @@ input:not([type=radio]):focus { outline: none; box-shadow: var(--focus); }
 .msg-time { display: block; font-size: .7rem; color: var(--ink-2); text-align: right; }
 .msg-sys { align-self: center; max-width: 95%; text-align: center; font-size: var(--fs-sm); background: var(--accent-soft); }
 .emoji-row { display: flex; gap: var(--s1); padding: var(--s1) var(--s3); overflow-x: auto; }
-.emoji { font-size: 1.3rem; min-width: var(--tap); min-height: 40px; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
+.emoji { font-size: 1.3rem; min-width: var(--tap); min-height: var(--tap); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .chat-form { display: flex; gap: var(--s2); padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom)); }
 
 @media (min-width: 900px) {
@@ -434,7 +437,7 @@ button.pc { cursor: pointer; }
   --th-cell: #17213a;
   --th-inner: #1d2946;
 }
-.btn-siren { background: var(--siren-blue); color: #ffffff; }
+.btn-siren { background: var(--siren-blue-btn); color: #ffffff; }
 .btn-siren:hover { filter: brightness(1.08); }
 .play-ways { display: grid; gap: var(--s3); }
 .play-way { display: grid; gap: var(--s1); }
@@ -572,7 +575,7 @@ body:has(.tabbar) { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-b
 .tab:active { transform: scale(.94); }
 .tab-badge {
   position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 9px; background: var(--siren-red); color: #fff; font-size: .75rem; line-height: 18px;
+  border-radius: 9px; background: var(--danger); color: var(--danger-ink); font-size: .75rem; line-height: 18px;
 }
 @media (min-width: 900px) {
   .tabbar { left: 50%; right: auto; width: 480px; transform: translateX(-50%); bottom: 16px; border-radius: 20px;
@@ -635,6 +638,7 @@ body:has(.tabbar) { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-b
 .app-icon { border-radius: 26px; box-shadow: 0 10px 30px rgba(242, 165, 58, .25); }
 .qr { width: min(240px, 70vw); aspect-ratio: 1; margin: 0 auto; padding: 10px; background: #fff; border-radius: var(--radius-sm); }
 .qr svg { width: 100%; height: 100%; display: block; }
+.qr.qr-off { display: grid; place-items: center; text-align: center; color: #0a0e18; font-weight: 700; font-size: .8rem; overflow-wrap: anywhere; }
 
 /* developer page */
 .admin { max-width: 960px; }
@@ -787,7 +791,7 @@ button.vchip { cursor: pointer; }
 .gb-label {
   position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
   white-space: nowrap; max-width: 88px; overflow: hidden; text-overflow: ellipsis;
-  padding: 1px var(--s2); border-radius: var(--radius-pill); font-size: .72rem; font-weight: 700;
+  padding: 1px var(--s2); border-radius: var(--radius-pill); font-size: .75rem; font-weight: 700;
   background: var(--bubble-bg); color: var(--ink); border: 1px solid var(--bubble-ring);
 }
 .gb-label:empty { display: none; }
@@ -990,7 +994,7 @@ body:has(.tabbar) > .foot .lang-btn { margin: 0; flex: none; }
 .gs-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4); display: grid; gap: var(--s3); }
 .gs-body > .stack > * + * { margin-top: var(--s3); }
 .gs-body .rules { background: var(--surface-2); border-radius: var(--radius-sm); padding: var(--s2) var(--s3); }
-.gs-body .rules summary { display: flex; align-items: center; gap: var(--s2); min-height: 36px; }
+.gs-body .rules summary { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); }
 .gs-body .rules ul { font-size: var(--fs-sm); margin-top: var(--s2); }
 .game-sheet .error { margin: 0 var(--s4); }
 .game-sheet .play-ways { padding: var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); gap: var(--s2); }
@@ -1015,7 +1019,7 @@ body:has(.tabbar) > .foot .lang-btn { margin: 0; flex: none; }
 .app-page .card.stack > * + * { margin-top: var(--s2); }
 .app-page .qr-row { display: grid; grid-template-columns: 120px 1fr; gap: var(--s3); align-items: center; text-align: left; }
 .app-page .qr { width: 120px; padding: 6px; margin: 0; }
-.app-credits { font-size: .72rem; color: var(--ink-2); text-align: center; margin: 0; }
+.app-credits { font-size: .75rem; color: var(--ink-2); text-align: center; margin: 0; }
 .app-credits a { color: var(--ink-2); }
 
 /* ---------------------------------------------------------------- room: a fixed game window, the page itself never scrolls */
@@ -1042,7 +1046,7 @@ body[data-page="room"] .opps {
 body[data-page="room"] .opps::-webkit-scrollbar { display: none; }
 body[data-page="room"] .opp { flex: 1 0 132px; max-width: 220px; padding: var(--s1) var(--s2); gap: 0; font-size: .78rem; line-height: 1.35; }
 body[data-page="room"] .opp > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body[data-page="room"] .opp .badge { font-size: .62rem; padding: 0 6px; }
+body[data-page="room"] .opp .badge { font-size: .75rem; padding: 0 6px; line-height: 1.25; }
 body[data-page="room"] .opp-turn { transform: none; }
 body[data-page="room"] .stage > .card { padding: var(--s3); }
 
@@ -1053,7 +1057,7 @@ body[data-page="room"] .stage > .card { padding: var(--s3); }
 
 /* boards take the height that is left (the stage is a size container) */
 .th-wrap { padding: var(--s2) !important; gap: var(--s2); }
-.th-legend { margin: 0; font-size: .72rem; text-align: center; line-height: 1.3; }
+.th-legend { margin: 0; font-size: .75rem; text-align: center; line-height: 1.3; }
 .th-board { width: min(100%, 420px, calc(100cqh - var(--board-rest, 250px))); }
 .ld-board { width: min(100%, 520px, calc(100cqh - var(--board-rest, 250px))); }
 @container (max-height: 600px) { .th-legend { display: none; } }
@@ -1073,7 +1077,8 @@ body[data-page="room"] > .foot { display: none; }
 /* ---------------------------------------------------------------- icons on boards and controls */
 .topbar-home { color: var(--ink); }
 .topbar-home .ico { width: 24px; height: 24px; }
-.topbar-home[class*="gt-"] { width: 40px; height: 40px; min-width: 40px; min-height: 40px; margin: 2px; border-radius: 12px; background: var(--g); color: #0a0e18; box-shadow: 0 3px 10px color-mix(in srgb, var(--g) 40%, transparent); }
+/* a 44px tap area; the coloured tile inside it stays 40px (the 2px padding is left unpainted) */
+.topbar-home[class*="gt-"] { width: var(--tap); height: var(--tap); min-width: var(--tap); min-height: var(--tap); padding: 2px; background-clip: content-box; border-radius: 14px; background-color: var(--g); color: #0a0e18; box-shadow: 0 3px 10px color-mix(in srgb, var(--g) 40%, transparent); }
 .topbar-home[class*="gt-"] .ico { width: 28px; height: 28px; }
 
 /* pawns: a coloured token with its side's shape (colour is never the only clue) */
@@ -1118,7 +1123,7 @@ body[data-page="room"] > .foot { display: none; }
 .ld-yard-mark { opacity: .85; }
 body[data-page="room"] .table-grid .chit { height: 66px; }
 body[data-page="room"] .table-grid .player { padding: var(--s2); gap: var(--s1); }
-body[data-page="room"] .player .btn-danger { min-height: 40px; padding: var(--s1) var(--s2); font-size: .85rem; line-height: 1.2; }
+body[data-page="room"] .player .btn-danger { min-height: var(--tap); padding: var(--s1) var(--s2); font-size: .85rem; line-height: 1.2; }
 body.game-min[data-page="room"] .stage { display: none; }
 body.game-min[data-page="room"] .room-shell { grid-template-rows: auto auto minmax(0, 1fr); }
 body.game-min[data-page="room"] .chat { height: auto; min-height: 0; }

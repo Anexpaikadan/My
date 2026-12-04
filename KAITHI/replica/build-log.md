@@ -367,3 +367,20 @@ Checked the board animations, their sounds and the music against the game-detail
 - `Sound.ambience(bool)` in the room; scene from clock and month (day, night, rain, rain-night); calls on random timers, pitch, volume and pan; level 0.22, half under music; follows the music switch and ducking.
 - Tests: new `ambience_e2e.js` (18). music_e2e's watcher check waited a fixed 1.5 s and missed the 350 ms-delayed chime after a slower poll; it now waits for the chime (measured gap still exactly 350 ms). music 24, boardfx 25, layout 8 pass.
 
+## v44: ResizeObserver false alarm
+
+- Chrome fires a window `error` ("ResizeObserver loop completed with undelivered notifications") when an observer callback changes the layout it watches. The top-bar/voice-bar height observer did, and `showErrorCard` showed the crash card for it (a player sent the copied details). The heights are now set on the next animation frame, and the error listener skips that message.
+
+## v45: UI/UX audit
+
+- New `tests/e2e/uiaudit_e2e.js`: 56 screens (home, game sheet, app, join, and lobby, play, chat and result for all five games) at 390x844 and 1440x900. For each screen it measures tap targets, WCAG contrast, accessible names, alt text, text size, page and sideways overflow, cut-off text and duplicate ids, and collects console errors. `KG_LANG=ml` audits Malayalam; `KG_SHOTS=dir` saves screenshots.
+- Found and fixed:
+  - contrast: `.btn-siren` 3.84:1 is now 5.22:1 (new `--siren-blue-btn` #2a63e6); `.tab-badge` 3.26:1 is now 5.51:1 (`--danger`);
+  - 44 px tap targets: `.emoji` (was 40), `.topbar-home.gt-*` (44 px box; the painted tile stays 40 px), `.rules summary` in the sheet (was 36), KP `.player .btn-danger` (was 40);
+  - text at least 12 px: room `.opp .badge` (was 9.9 px), `.th-legend`, `.app-credits`, `.gb-label`;
+  - the top-bar game name clamps to 2 lines at 480 px and below (it was cut to "Kallan-P..."; the top bar is 72 px in a KP room);
+  - the QR box shows the link in words when the CDN library is missing.
+- Clean in both languages: no console errors, no sideways overflow, no page scroll, no unnamed controls, no cut-off text. Keyboard: every Tab stop has a visible ring; the game sheet opens with focus on the nickname field, Esc closes it, and focus goes back to the tile.
+- Left as is: `.th-count` (a 9.9 px number drawn inside a pawn dot, which must fit the dot).
+- All 9 e2e suites pass (165 checks).
+

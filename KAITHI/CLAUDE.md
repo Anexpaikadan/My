@@ -229,6 +229,7 @@ function render(v) {
    php tests/ludo_rules_test.php                          # and the other *_rules_test.php
    rm -rf /tmp/kg_rl; python3 tests/ludo_api_test.py      # clear the rate limit between suites
    NODE_PATH=$(npm root -g) node tests/e2e/motion_e2e.js  # gamefeel, game_window, ludo, voice, motion
+   NODE_PATH=$(npm root -g) node tests/e2e/uiaudit_e2e.js # every screen: tap size, contrast, names, overflow (KG_LANG=ml too)
    ```
 8. Never commit `config.php` or `.dev-admin.txt`.
 9. Game music: `Sound.music('cards' | 'dice' | null)` is called on every render (idempotent). Step it back with `Sound.duck(reason, level)` (`call`, `min`; tunes duck it themselves). The sound button cycles `on → fx → off` (`data-step`); never add another round button to the room's top bar: at 390 px it squeezes the game name out.

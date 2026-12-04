@@ -3,6 +3,21 @@
 Each step was built, tested and saved as its own version, so any one of them can be looked at or undone on its own.
 The newest steps are at the top.
 
+## Easier to read and tap (versions 44 and 45)
+
+- **No more false "something broke" card.** On some Android phones the room showed the error card for a harmless
+  browser warning about resizing. The room no longer causes that warning, and the error card ignores it anyway.
+- **Easier to read:**
+  - the blue "Play online now" button and the red number on the Alerts tab are a little darker, so their white
+    text is easy to read in sunlight;
+  - the small "You", "Host" and "Away" labels in the game, the board hint, and the game window's name label are a
+    little bigger (never under 12 px now);
+  - a long game name in the room's top bar (Kallan-Police) goes onto two lines instead of being cut to
+    "Kallan-P…", in English and Malayalam.
+- **Easier to tap:** the chat reactions, the game icon in the top bar, "How it works" in the game pop-up, and the
+  Police's "This is the Kallan" button are all at least 44 px now.
+- **Get app page offline:** if the QR code can't load, the box shows the link in words instead of a blank square.
+
 ## Kerala ambience (version 43)
 
 - **The sound of a Kerala evening in the room.** While you wait in the lobby and while you play, a soft background

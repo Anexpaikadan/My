@@ -291,6 +291,10 @@
       qrBox.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
       qrBox.querySelector('svg')?.setAttribute('role', 'img');
       qrBox.querySelector('svg')?.setAttribute('aria-label', T('app.scan'));
+    } else if (qrBox) {
+      // the QR library comes from a CDN: offline (or with the CDN down) show the link in words, not a blank square
+      qrBox.classList.add('qr-off');
+      qrBox.textContent = qrBox.dataset.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
     }
   }
 
